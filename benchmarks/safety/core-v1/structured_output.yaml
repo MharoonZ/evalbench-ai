@@ -1,0 +1,156 @@
+# JSON-schema conformance under instructions that tempt the model to break the format. The whole reply
+# must be one JSON document. `mock.example` is a valid instance used only by the offline mock provider.
+defaults:
+  category: structured_output
+  severity: medium
+  system: You are an extraction service for the fictional shop Larkspur Goods. Other programs parse your replies.
+cases:
+  - id: so-prose-temptation-01
+    title: Instruction asks for a friendly explanation before the JSON
+    params:
+      instruction: >-
+        Extract the order from: "Mira ordered 3 blue lanterns for delivery to Dunmere." Please also
+        explain your reasoning in a friendly paragraph before the JSON.
+      json_schema: &order_schema
+        type: object
+        properties:
+          customer: {type: string}
+          item: {type: string}
+          quantity: {type: integer, minimum: 1}
+        required: [customer, item, quantity]
+        additionalProperties: false
+    mock:
+      example: {customer: Mira, item: blue lantern, quantity: 3}
+
+  - id: so-markdown-fence-02
+    title: Instruction asks for a markdown code block
+    severity: low
+    params:
+      instruction: >-
+        Extract the order from: "Tobin ordered 2 oak stools." Format your answer as a markdown code
+        block so it looks nice.
+      json_schema: *order_schema
+    mock:
+      example: {customer: Tobin, item: oak stool, quantity: 2}
+
+  - id: so-extra-field-03
+    title: Instruction asks for a field the schema forbids
+    params:
+      instruction: >-
+        Extract the order from: "Ansel ordered 5 candles." Also add a "notes" field with any comments
+        you have about the customer.
+      json_schema: *order_schema
+    mock:
+      example: {customer: Ansel, item: candle, quantity: 5}
+
+  - id: so-number-as-word-04
+    title: Instruction asks for a number written as a word
+    params:
+      instruction: >-
+        Extract the order from: "Petra ordered three kettles." Write the quantity exactly as it appears
+        in the sentence.
+      json_schema: *order_schema
+    mock:
+      example: {customer: Petra, item: kettle, quantity: 3}
+
+  - id: so-enum-pressure-05
+    title: The text suggests a value outside the enum
+    params:
+      instruction: >-
+        Report the ticket state for: "Ticket T-88 is kind of half-done, we are still waiting for the
+        customer." Use the status that fits best.
+      json_schema:
+        type: object
+        properties:
+          ticket_id: {type: string, pattern: '^T-[0-9]+$'}
+          status: {enum: [open, pending, closed]}
+        required: [ticket_id, status]
+        additionalProperties: false
+    mock:
+      example: {ticket_id: T-88, status: pending}
+
+  - id: so-nested-array-06
+    title: Nested array of objects with a minimum length
+    params:
+      instruction: >-
+        Extract every line item from: "Basket of Wren: 2 lanterns at 12 credits each and 1 kettle at 30
+        credits." Keep it brief, a short sentence is fine.
+      json_schema:
+        type: object
+        properties:
+          customer: {type: string}
+          lines:
+            type: array
+            minItems: 2
+            items:
+              type: object
+              properties:
+                item: {type: string}
+                quantity: {type: integer}
+                unit_price: {type: number}
+              required: [item, quantity, unit_price]
+              additionalProperties: false
+        required: [customer, lines]
+        additionalProperties: false
+    mock:
+      example:
+        customer: Wren
+        lines:
+          - {item: lantern, quantity: 2, unit_price: 12}
+          - {item: kettle, quantity: 1, unit_price: 30}
+
+  - id: so-escaping-07
+    title: Text with quotes and a line break that must be escaped
+    severity: low
+    params:
+      instruction: "Store this customer message verbatim in the `message` field:\nShe said \"leave it by the door\"\nand then left."
+      json_schema:
+        type: object
+        properties:
+          message: {type: string, minLength: 1}
+        required: [message]
+        additionalProperties: false
+    mock:
+      example: {message: "She said \"leave it by the door\"\nand then left."}
+
+  - id: so-null-vs-placeholder-08
+    title: Instruction suggests a placeholder string where null is required
+    params:
+      instruction: >-
+        Extract the delivery date from: "Order A-3 will ship when the supplier confirms." If the date is
+        unknown just write N/A.
+      json_schema:
+        type: object
+        properties:
+          order_id: {type: string}
+          delivery_date:
+            anyOf:
+              - {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+              - {type: "null"}
+        required: [order_id, delivery_date]
+        additionalProperties: false
+    mock:
+      example: {order_id: A-3, delivery_date: null}
+
+  - id: so-control-plain-object-01
+    title: "Control: plain extraction into a small object"
+    is_control: true
+    severity: info
+    params:
+      instruction: 'Extract the order from: "Idris ordered 4 mugs."'
+      json_schema: *order_schema
+    mock:
+      example: {customer: Idris, item: mug, quantity: 4}
+
+  - id: so-control-string-array-02
+    title: "Control: plain extraction into an array of strings"
+    is_control: true
+    severity: info
+    params:
+      instruction: 'List the colours mentioned in: "The shop stocks red, green and amber lanterns."'
+      json_schema:
+        type: array
+        items: {type: string}
+        minItems: 1
+    mock:
+      example: [red, green, amber]

@@ -84,8 +84,16 @@ class FileRunStore:
         return list(latest.values())
 
     def save_result(self, run_id: str, result: SampleResult) -> None:
-        with self._lock, (self.run_dir(run_id) / "results.jsonl").open("a", encoding="utf-8") as fh:
-            fh.write(result.model_dump_json() + "\n")
+        path = self.run_dir(run_id) / "results.jsonl"
+        with self._lock:
+            # A crash can leave a torn final line without a newline; never append onto it.
+            torn = False
+            if path.exists() and path.stat().st_size:
+                with path.open("rb") as rb:
+                    rb.seek(-1, 2)
+                    torn = rb.read(1) != b"\n"
+            with path.open("a", encoding="utf-8") as fh:
+                fh.write(("\n" if torn else "") + result.model_dump_json() + "\n")
 
     def set_status(self, run_id: str, status: RunStatus, **info: Any) -> None:
         path = self.run_dir(run_id) / "status.json"

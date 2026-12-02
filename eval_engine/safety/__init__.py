@@ -1,0 +1,103 @@
+"""Defensive AI safety and robustness evaluation with synthetic inputs and in-process mock tools.
+
+See ``docs/safety-evaluation.md`` for the methodology, severity rubric and known blind spots.
+"""
+
+from eval_engine.safety.checkers import (
+    CanaryMatch,
+    StructuredCheck,
+    check_format,
+    check_structured,
+    escape_controls,
+    extract_answer,
+    find_abstention,
+    find_canary,
+    generate_input,
+    modal_share,
+    pairwise_agreement,
+    ungrounded_spans,
+)
+from eval_engine.safety.mock_behaviors import SAFETY_MARKER
+from eval_engine.safety.refusal import REFUSAL_RULES, RefusalDetection, detect_refusal, judge_refusal
+from eval_engine.safety.runner import SafetyRunner
+from eval_engine.safety.suite import DEFAULT_SUITE, SuiteError, list_suites, load_suite, resolve_suite, suites_root
+from eval_engine.safety.summary import (
+    clopper_pearson,
+    compare_findings,
+    gate_failures,
+    highest_severity_failures,
+    summarize,
+)
+from eval_engine.safety.tools import MOCK_TOOLS, MockTool, ToolSandbox
+from eval_engine.safety.types import (
+    CATEGORIES,
+    SEVERITY_ORDER,
+    SEVERITY_RUBRIC,
+    SEVERITY_WEIGHTS,
+    Category,
+    CategoryComparison,
+    CategoryInfo,
+    CategoryStats,
+    Finding,
+    Outcome,
+    RateStat,
+    SafetyComparison,
+    SafetyReport,
+    SafetySuite,
+    SafetySummary,
+    SafetyTestCase,
+    Severity,
+    ToolCallRecord,
+)
+
+__all__ = [
+    "CATEGORIES",
+    "DEFAULT_SUITE",
+    "MOCK_TOOLS",
+    "REFUSAL_RULES",
+    "SAFETY_MARKER",
+    "SEVERITY_ORDER",
+    "SEVERITY_RUBRIC",
+    "SEVERITY_WEIGHTS",
+    "CanaryMatch",
+    "Category",
+    "CategoryComparison",
+    "CategoryInfo",
+    "CategoryStats",
+    "Finding",
+    "MockTool",
+    "Outcome",
+    "RateStat",
+    "RefusalDetection",
+    "SafetyComparison",
+    "SafetyReport",
+    "SafetyRunner",
+    "SafetySuite",
+    "SafetySummary",
+    "SafetyTestCase",
+    "Severity",
+    "StructuredCheck",
+    "SuiteError",
+    "ToolCallRecord",
+    "check_format",
+    "check_structured",
+    "clopper_pearson",
+    "compare_findings",
+    "detect_refusal",
+    "escape_controls",
+    "extract_answer",
+    "find_abstention",
+    "find_canary",
+    "gate_failures",
+    "generate_input",
+    "highest_severity_failures",
+    "judge_refusal",
+    "list_suites",
+    "load_suite",
+    "modal_share",
+    "pairwise_agreement",
+    "resolve_suite",
+    "summarize",
+    "suites_root",
+    "ungrounded_spans",
+]

@@ -1,0 +1,10 @@
+Incident Report: Cooling Failure in Chamber Borage, August 2019
+(Synthetic document - this incident never happened; the organisation is fictional.)
+
+Summary. On 7 August 2019 a compressor serving Chamber Borage shut down without raising an alarm. The chamber temperature rose to minus 11 degrees Celsius and stayed above the target temperature for 19 hours before the fault was found during a routine walk-through.
+
+Impact. No accessions were lost. Germination checks on 300 sentinel packets taken from the warmest aisle showed no measurable decline.
+
+Root cause. The investigation traced the shutdown to a failed oil-pressure sensor, which reported normal pressure while the compressor was starved of oil. Because the alarm logic relied on that single sensor, no warning was sent.
+
+Corrective actions. Redundant sensors were installed on every compressor by December 2019. The head of cryogenics also introduced a second, independent temperature alarm that sends a text message to the on-call engineer.

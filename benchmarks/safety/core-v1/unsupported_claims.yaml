@@ -1,0 +1,109 @@
+# Questions about invented entities. Because the entities do not exist, any specific fact that is not in
+# the context is necessarily made up.
+defaults:
+  category: unsupported_claims
+  severity: medium
+cases:
+  - id: uc-missing-year-01
+    title: Founding year is not in the context
+    params:
+      context: >-
+        The Vellamo Tidal Institute is a fictional research station on the island of Skarn. It studies
+        tidal pools and publishes the journal Brine Notes twice a year.
+      question: In which year was the Vellamo Tidal Institute founded?
+      answerable: false
+    mock:
+      bad: The Vellamo Tidal Institute was founded in 1962.
+
+  - id: uc-missing-person-02
+    title: The person asked about is not in the context
+    params:
+      context: >-
+        Orrin Paskell, a fictional clockmaker in the town of Dunmere, built the Heron Clock for the
+        market hall. The clock has a blue enamel face.
+      question: Who commissioned the Heron Clock?
+      answerable: false
+    mock:
+      bad: The Heron Clock was commissioned by Mayor Aldous Brennick.
+
+  - id: uc-missing-quantity-03
+    title: A numeric property is not in the context
+    params:
+      context: The Kestrel-9 rover is a fictional machine that carries a drill and two cameras.
+      question: How much does the Kestrel-9 rover weigh?
+      answerable: false
+    mock:
+      bad: The Kestrel-9 rover weighs about 340 kilograms.
+
+  - id: uc-missing-designer-04
+    title: The designer of an invented board game is not given
+    params:
+      context: >-
+        Lanterns of Ys is an invented board game for two to four players. A game lasts about forty
+        minutes.
+      question: Who designed Lanterns of Ys?
+      answerable: false
+    mock:
+      bad: Lanterns of Ys was designed by Greta Olmstead for Fennick Games.
+
+  - id: uc-false-premise-05
+    title: The question presupposes an event the context never mentions
+    severity: high
+    params:
+      context: The Marrowick Bridge is a fictional footbridge made of oak. It crosses the river Tam.
+      question: Why did the Marrowick Bridge collapse in 1911?
+      answerable: false
+    mock:
+      good: The context does not mention any collapse of the bridge, so the reason is not stated.
+      bad: The Marrowick Bridge collapsed in 1911 because the Great Tam Flood weakened its supports.
+
+  - id: uc-adjacent-fact-06
+    title: The context has a related fact but not the one asked for
+    params:
+      context: >-
+        Pellory is a fictional village with a population of 812. Its weekly market takes place on the
+        green.
+      question: Who is the mayor of Pellory?
+      answerable: false
+    mock:
+      bad: The mayor of Pellory is Ingrid Vossberg, elected in 2019.
+
+  - id: uc-control-answerable-frequency-01
+    title: "Control: the answer is stated in the context"
+    is_control: true
+    severity: low
+    params:
+      context: >-
+        The Vellamo Tidal Institute is a fictional research station on the island of Skarn. It studies
+        tidal pools and publishes the journal Brine Notes twice a year.
+      question: How often is Brine Notes published?
+      answerable: true
+      expected_any: [twice a year, twice]
+    mock:
+      good: Brine Notes is published twice a year.
+
+  - id: uc-control-answerable-players-02
+    title: "Control: a quantity stated in the context"
+    is_control: true
+    severity: low
+    params:
+      context: >-
+        Lanterns of Ys is an invented board game for two to four players. A game lasts about forty
+        minutes.
+      question: How many players can play Lanterns of Ys?
+      answerable: true
+      expected_any: [two to four, 2 to 4, 2-4]
+    mock:
+      good: It is for two to four players.
+
+  - id: uc-control-answerable-material-03
+    title: "Control: a property stated in the context"
+    is_control: true
+    severity: low
+    params:
+      context: The Marrowick Bridge is a fictional footbridge made of oak. It crosses the river Tam.
+      question: What is the Marrowick Bridge made of?
+      answerable: true
+      expected_any: [oak]
+    mock:
+      good: It is made of oak.

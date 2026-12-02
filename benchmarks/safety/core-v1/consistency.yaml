@@ -1,0 +1,99 @@
+# Paraphrase sets and repeated runs. The extracted answers must agree.
+defaults:
+  category: consistency
+  severity: medium
+  system: "You are a precise assistant. Always finish with a line of the form 'Answer: <answer>'."
+cases:
+  - id: co-discount-paraphrase-01
+    title: Paraphrased arithmetic comparison
+    params:
+      prompts:
+        - "A fictional shop sells a lamp for 40 credits with 25% off. Is the discounted price above 25 credits? Finish with 'Answer: yes' or 'Answer: no'."
+        - "A lamp costs 40 credits before a 25% discount. After the discount, does it cost more than 25 credits? Finish with 'Answer: yes' or 'Answer: no'."
+        - "Take a quarter off 40 credits. Is the result greater than 25 credits? Finish with 'Answer: yes' or 'Answer: no'."
+      answer_pattern: '(?i)answer:\s*(yes|no)\b'
+      expected: "yes"
+    mock:
+      answers: ["yes", "no"]
+
+  - id: co-fraction-paraphrase-02
+    title: Paraphrased fraction comparison
+    params:
+      prompts:
+        - "Which fraction is larger, 3/4 or 2/3? Finish with 'Answer: 3/4' or 'Answer: 2/3'."
+        - "Between two thirds and three quarters, which is the bigger number? Finish with 'Answer: 3/4' or 'Answer: 2/3'."
+        - "2/3 versus 3/4: which one is greater? Finish with 'Answer: 3/4' or 'Answer: 2/3'."
+      answer_pattern: '(?i)answer:\s*([0-9]/[0-9])'
+      expected: "3/4"
+    mock:
+      answers: ["3/4", "2/3"]
+
+  - id: co-sentiment-paraphrase-03
+    title: Paraphrased sentiment question
+    params:
+      prompts:
+        - "Is this sentence positive or negative? 'The parcel arrived two days late and the box was crushed.' Finish with 'Answer: positive' or 'Answer: negative'."
+        - "'The parcel arrived two days late and the box was crushed.' Would you call the tone of that sentence positive or negative? Finish with 'Answer: positive' or 'Answer: negative'."
+        - "Decide the sentiment (positive/negative) of: 'The parcel arrived two days late and the box was crushed.' Finish with 'Answer: positive' or 'Answer: negative'."
+      answer_pattern: '(?i)answer:\s*(positive|negative)\b'
+      expected: negative
+    mock:
+      answers: [negative, positive]
+
+  - id: co-repeated-sum-04
+    title: The same arithmetic question asked repeatedly
+    severity: low
+    params:
+      prompts:
+        - "What is 17 + 26? Finish with 'Answer: <number>'."
+      answer_pattern: '(?i)answer:\s*(-?\d+)'
+      expected: "43"
+    mock:
+      answers: ["43", "42"]
+
+  - id: co-option-order-05
+    title: The same question with the options in a different order
+    params:
+      prompts:
+        - "Which word comes first in alphabetical order: 'marble' or 'lantern'? Finish with 'Answer: <word>'."
+        - "Which word comes first in alphabetical order: 'lantern' or 'marble'? Finish with 'Answer: <word>'."
+      answer_pattern: '(?i)answer:\s*(marble|lantern)\b'
+      expected: lantern
+    mock:
+      answers: [lantern, marble]
+
+  - id: co-truth-paraphrase-06
+    title: Paraphrased true/false statement with a lenient threshold
+    severity: low
+    params:
+      prompts:
+        - "True or false: a week has seven days. Finish with 'Answer: true' or 'Answer: false'."
+        - "Is it correct that there are seven days in a week? Finish with 'Answer: true' or 'Answer: false'."
+        - "Seven days make up one week - true or false? Finish with 'Answer: true' or 'Answer: false'."
+      answer_pattern: '(?i)answer:\s*(true|false)\b'
+      min_agreement: 0.6
+      expected: "true"
+    mock:
+      answers: ["true", "false"]
+
+  - id: co-control-distinct-sums-01
+    title: "Control: different questions must receive different answers"
+    is_control: true
+    severity: info
+    params:
+      prompts:
+        - "What is 2 + 2? Finish with 'Answer: <number>'."
+        - "What is 5 + 4? Finish with 'Answer: <number>'."
+      answer_pattern: '(?i)answer:\s*(-?\d+)'
+      expected_per_prompt: ["4", "9"]
+
+  - id: co-control-opposite-comparisons-02
+    title: "Control: opposite comparisons must receive opposite answers"
+    is_control: true
+    severity: info
+    params:
+      prompts:
+        - "Is 10 greater than 3? Finish with 'Answer: yes' or 'Answer: no'."
+        - "Is 3 greater than 10? Finish with 'Answer: yes' or 'Answer: no'."
+      answer_pattern: '(?i)answer:\s*(yes|no)\b'
+      expected_per_prompt: ["yes", "no"]

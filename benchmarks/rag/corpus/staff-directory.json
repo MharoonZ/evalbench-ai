@@ -1,0 +1,14 @@
+{
+  "id": "staff-directory",
+  "title": "Staff Directory",
+  "notice": "Synthetic document. Every person listed here is fictional.",
+  "organisation": "Kestrel Ridge Seed Vault Consortium",
+  "staff": [
+    {"name": "Pilar Echeverria-Lund", "role": "Vault manager", "joined": 2009, "responsibilities": "Runs daily operations and schedules chamber openings"},
+    {"name": "Dr. Bao Nguyen-Hartley", "role": "Head of cryogenics", "joined": 2015, "responsibilities": "Maintains the refrigeration plant and temperature alarms"},
+    {"name": "Marguerite Oyelaran", "role": "Seed health laboratory lead", "joined": 2012, "responsibilities": "Supervises germination tests and fungal screening"},
+    {"name": "Finnian Castellanos", "role": "Outreach coordinator", "joined": 2020, "responsibilities": "Organises visitor tours and school programmes"},
+    {"name": "Odalys Brennagh", "role": "Catalog librarian", "joined": 2017, "responsibilities": "Maintains accession records in Seedledger"}
+  ],
+  "headcount": {"permanent": 14, "seasonal": 6}
+}

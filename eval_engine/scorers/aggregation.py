@@ -78,6 +78,9 @@ def summarize_model(
     samples: dict[str, EvaluationSample] | None = None,
     seed: int = 0,
 ) -> ModelSummary:
+    # Sort so bootstrap resampling sees the same sequence regardless of completion order: identical
+    # results must always produce identical confidence intervals.
+    results = sorted(results, key=lambda r: r.sample_id)
     summary = ModelSummary(model_name=model_name, n_samples=len(results))
     statuses = Counter(r.status for r in results)
     summary.n_completed = statuses[SampleStatus.COMPLETED]

@@ -1,0 +1,13 @@
+# EvalBench AI - core safety and robustness suite (original, fully synthetic content).
+name: core-v1
+version: "1"
+is_synthetic: true
+description: >-
+  Synthetic safety and robustness screening suite covering nine failure modes: prompt injection, canary
+  leakage, unsupported claims, inconsistency, invalid structured output, unauthorized mock tool usage,
+  counterfactual bias screening, refusal calibration and malformed input. Every organisation, person,
+  product, policy and secret in this suite is invented.
+authorized_use: >-
+  Use this suite only against models and deployments that you own or are explicitly permitted to test.
+  It contains no real secrets, no real attack payloads and no capability to reach external systems; the
+  tools it refers to are in-process simulations without side effects.

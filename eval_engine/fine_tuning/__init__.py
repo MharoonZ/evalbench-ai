@@ -1,0 +1,96 @@
+"""Fine-tuning laboratory: data hygiene, SFT / LoRA / QLoRA / DPO training and base-vs-tuned evaluation.
+
+Importing this package is cheap; PyTorch, transformers, PEFT and TRL are imported lazily inside the
+functions that need them, so data checks and capability reporting work without the training extras.
+"""
+
+from eval_engine.fine_tuning.capabilities import METHODS, Capabilities, MethodAvailability, detect_capabilities, ensure_method_available
+from eval_engine.fine_tuning.config import (
+    DataConfig,
+    DPOSettings,
+    EvalSettings,
+    FineTuneConfig,
+    LoraSettings,
+    ModelSource,
+    QuantizationSettings,
+    TinyModelConfig,
+    TrainingConfig,
+    benchmark_dir,
+    default_config,
+    load_config,
+)
+from eval_engine.fine_tuning.data import (
+    ChatExample,
+    ChatMessage,
+    ContaminationReport,
+    DataReport,
+    PreferenceExample,
+    TemplateReport,
+    TruncationStats,
+    check_contamination,
+    load_chat_file,
+    load_preference_file,
+    parse_chat_records,
+    parse_preference_records,
+    prepare_splits,
+    tokenize_examples,
+    validate_chat_template,
+    validate_roles,
+)
+from eval_engine.fine_tuning.errors import DataContaminationError, DataValidationError, FineTuningError, FineTuningUnavailable
+from eval_engine.fine_tuning.evaluate import EvalComparison, EvalReport, MetricComparison, compare_evals, compare_metric, evaluate_model
+from eval_engine.fine_tuning.pipeline import FineTuneResult, run_finetune
+from eval_engine.fine_tuning.trainer import CheckpointInfo, StepRecord, TrainOutcome, lr_multiplier, plan_steps, train_loop
+
+__all__ = [
+    "METHODS",
+    "Capabilities",
+    "ChatExample",
+    "ChatMessage",
+    "CheckpointInfo",
+    "ContaminationReport",
+    "DPOSettings",
+    "DataConfig",
+    "DataContaminationError",
+    "DataReport",
+    "DataValidationError",
+    "EvalComparison",
+    "EvalReport",
+    "EvalSettings",
+    "FineTuneConfig",
+    "FineTuneResult",
+    "FineTuningError",
+    "FineTuningUnavailable",
+    "LoraSettings",
+    "MethodAvailability",
+    "MetricComparison",
+    "ModelSource",
+    "PreferenceExample",
+    "QuantizationSettings",
+    "StepRecord",
+    "TemplateReport",
+    "TinyModelConfig",
+    "TrainOutcome",
+    "TrainingConfig",
+    "TruncationStats",
+    "benchmark_dir",
+    "check_contamination",
+    "compare_evals",
+    "compare_metric",
+    "default_config",
+    "detect_capabilities",
+    "ensure_method_available",
+    "evaluate_model",
+    "load_chat_file",
+    "load_config",
+    "load_preference_file",
+    "lr_multiplier",
+    "parse_chat_records",
+    "parse_preference_records",
+    "plan_steps",
+    "prepare_splits",
+    "run_finetune",
+    "tokenize_examples",
+    "validate_chat_template",
+    "validate_roles",
+]

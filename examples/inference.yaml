@@ -1,0 +1,42 @@
+# Offline inference benchmark against the built-in deterministic mock LLM server (no API key, CPU only).
+#   evalbench inference benchmark --config examples/inference.yaml
+#   evalbench inference benchmark --config examples/inference.yaml --no-sweep --json
+#
+# The mock is a SYNTHETIC server: the numbers are genuine measurements of it, not of any model.
+name: mock-llm-demo
+target: mock
+
+mock:                       # behaviour of the synthetic server (ignored for target: endpoint)
+  ttft_ms: 20               # delay before the first token
+  per_token_delay_ms: 2     # delay between tokens
+  max_concurrency: 4        # worker pool: requests beyond this wait in the server's queue
+  slowdown_per_active: 0.05 # each extra active generation slows all of them by 5 %
+  error_rate: 0.02          # injected HTTP 500s (seeded)
+  seed: 7
+
+load:
+  num_requests: 60          # measured requests per repetition
+  warmup_requests: 4        # sent first, excluded from every statistic
+  concurrency: 8            # max requests in flight
+  # request_rate: 40        # set => open loop (intended arrival times); unset => closed loop
+  # arrival: poisson        # constant | poisson (seeded)
+  input_tokens: 64          # synthesised prompt length
+  output_tokens: 24         # max_tokens
+  stream: true              # SSE; required for TTFT and inter-token latency
+  timeout_s: 10
+  repetitions: 1
+  seed: 7
+
+sweep:                      # optional comparison experiment: one full benchmark per value
+  parameter: concurrency    # input_tokens | concurrency | request_rate | output_tokens | batch_size (mock only)
+  values: [1, 4, 8, 16]
+
+# To benchmark a real OpenAI-compatible server (vLLM, Ollama's /v1, a gateway) instead:
+# target: endpoint
+# model:
+#   name: local-vllm
+#   provider: vllm                    # openai_compatible | openai | vllm | ollama
+#   model_id: my-served-model
+#   base_url: http://localhost:8000/v1
+#   api_key_env: EVALBENCH_PROVIDER_KEY_VLLM   # NAME of an environment variable, never the key
+#   pricing: {input_per_mtok: 0.2, output_per_mtok: 0.6}
