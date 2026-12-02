@@ -149,7 +149,7 @@ def export_samples(samples: list[EvaluationSample], fmt: str) -> str:
     if fmt == "json":
         return json.dumps([_row(s) for s in samples], ensure_ascii=False, indent=2, sort_keys=True)
     if fmt == "csv":
-        fields = [f for f in EvaluationSample.model_fields]
+        fields = list(EvaluationSample.model_fields)
         buf = io.StringIO()
         writer = csv.DictWriter(buf, fieldnames=fields, lineterminator="\n")
         writer.writeheader()

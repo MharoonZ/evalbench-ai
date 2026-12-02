@@ -19,10 +19,10 @@ SYNTHETIC_CHURN_TARGET = "churned"
 
 
 def generate_synthetic_churn(n_rows: int = SYNTHETIC_CHURN_ROWS, seed: int = SYNTHETIC_CHURN_SEED) -> pd.DataFrame:
-    """Return the synthetic churn table (mixed numeric/categorical features, ~6% missing cells).
+    """Return the synthetic churn table (mixed numeric/categorical features, about 4% missing cells).
 
     The label follows a known logistic model of the *complete* features, so a reasonable classifier
-    reaches roughly 0.8 accuracy while the Bayes error stays clearly above zero. Missingness is injected
+    reaches roughly 0.75-0.8 accuracy while the Bayes error stays clearly above zero. Missingness is injected
     after the label is drawn (missing completely at random), so imputation is needed but not informative.
     """
     rng = np.random.default_rng(seed)

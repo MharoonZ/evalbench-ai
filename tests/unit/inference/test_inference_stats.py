@@ -20,7 +20,9 @@ from eval_engine.inference.stats import (
 from eval_engine.inference.types import DepthSample, LoadConfig, RequestRecord, RequestStatus, TokenSource
 
 
-def rec(index: int, latency: float | None, status: RequestStatus = RequestStatus.OK, **kw: object) -> RequestRecord:
+def rec(
+    index: int, latency: float | None, status: RequestStatus = RequestStatus.OK, **kw: object
+) -> RequestRecord:
     base: dict[str, object] = {
         "index": index,
         "status": status,
@@ -112,9 +114,21 @@ def test_summarize_hand_computed_fixture() -> None:
         rec(4, None, RequestStatus.TIMEOUT, error="no complete response within 1s"),
         rec(5, None, RequestStatus.CANCELLED),
     ]
-    depth = [DepthSample(t_s=0.0, in_flight=2, client_queued=0), DepthSample(t_s=0.1, in_flight=4, client_queued=2)]
-    s = summarize(records, load=LoadConfig(num_requests=6), durations_s=[2.0], is_mock_target=True, depth_samples=depth)
-    assert (s.attempted, s.successful, s.errors, s.timeouts, s.cancelled, s.warmup_requests) == (5, 3, 1, 1, 1, 1)
+    depth = [
+        DepthSample(t_s=0.0, in_flight=2, client_queued=0),
+        DepthSample(t_s=0.1, in_flight=4, client_queued=2),
+    ]
+    s = summarize(
+        records, load=LoadConfig(num_requests=6), durations_s=[2.0], is_mock_target=True, depth_samples=depth
+    )
+    assert (s.attempted, s.successful, s.errors, s.timeouts, s.cancelled, s.warmup_requests) == (
+        5,
+        3,
+        1,
+        1,
+        1,
+        1,
+    )
     assert s.error_rate == pytest.approx(2 / 5)
     assert s.timeout_rate == pytest.approx(1 / 5)
     assert s.requests_per_second == pytest.approx(3 / 2.0)
@@ -135,7 +149,12 @@ def test_summarize_hand_computed_fixture() -> None:
 
 
 def test_summarize_nothing_succeeded_gives_none_not_zero() -> None:
-    s = summarize([rec(0, None, RequestStatus.ERROR)], load=LoadConfig(num_requests=1), durations_s=[0.5], is_mock_target=False)
+    s = summarize(
+        [rec(0, None, RequestStatus.ERROR)],
+        load=LoadConfig(num_requests=1),
+        durations_s=[0.5],
+        is_mock_target=False,
+    )
     assert s.latency_ms is None and s.ttft_ms is None
     assert s.ttft_unavailable_reason == "no successful request"
     assert s.requests_per_second == 0.0  # a measured zero: one attempt, no success
@@ -146,7 +165,9 @@ def test_summarize_nothing_succeeded_gives_none_not_zero() -> None:
 
 
 def test_ttft_reason_for_non_streaming() -> None:
-    s = summarize([rec(0, 10.0)], load=LoadConfig(num_requests=1, stream=False), durations_s=[1.0], is_mock_target=False)
+    s = summarize(
+        [rec(0, 10.0)], load=LoadConfig(num_requests=1, stream=False), durations_s=[1.0], is_mock_target=False
+    )
     assert s.ttft_ms is None and "non-streaming" in (s.ttft_unavailable_reason or "")
 
 
@@ -156,7 +177,9 @@ def test_mixed_token_sources_and_cost() -> None:
     b = rec(1, 10.0, input_tokens=3000, output_tokens=300, token_source=TokenSource.ESTIMATED)
     for r in (a, b):
         r.cost_usd = pricing.cost(r.input_tokens, r.output_tokens)
-    s = summarize([a, b], load=LoadConfig(num_requests=2), durations_s=[1.0], is_mock_target=False, pricing=pricing)
+    s = summarize(
+        [a, b], load=LoadConfig(num_requests=2), durations_s=[1.0], is_mock_target=False, pricing=pricing
+    )
     assert s.token_count_source == "mixed" and s.token_counts_estimated
     assert s.token_source_counts == {"provider": 1, "estimated": 1}
     # a: (1000*2 + 100*10)/1e6 = 0.003 ; b: (3000*2 + 300*10)/1e6 = 0.009

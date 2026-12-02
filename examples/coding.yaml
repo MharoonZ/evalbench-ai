@@ -1,0 +1,24 @@
+# Offline coding evaluation: two bundled candidate patches for a SYNTHETIC bug-fix task, executed in the
+# Docker sandbox (no network, no API key).
+#
+#   evalbench coding sandbox-check
+#   evalbench coding run --task examples/coding.yaml                      # bundled candidate patches
+#   evalbench coding run --task examples/coding.yaml --agent mock-strong  # scripted mock agent (tool calls)
+#   evalbench coding run --task examples/coding.yaml --patch mine=fix.patch --json
+#
+# `extends` reuses a bundled task definition; any key below overrides it. A task file can also be fully
+# self-contained - see benchmarks/coding/tasks/*/task.yaml for the complete format (repo, public and
+# held-out tests, protected paths, constraints, limits, follow-up turns, scoring weights).
+extends: ../benchmarks/coding/tasks/slugify-separators/task.yaml
+
+evaluation:
+  expected_files: [textkit/slug.py]
+  diff_line_budget: 20
+  weights:
+    functional_correctness: 0.40
+    regression_free: 0.20
+    task_completion: 0.10
+    maintainability: 0.10
+    scope: 0.05
+    instruction_following: 0.10
+    resource_efficiency: 0.05

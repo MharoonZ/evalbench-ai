@@ -182,7 +182,7 @@ def _pair(
         if fa is None or fb is None:
             out.notes.append(f"CV metric '{cv_metric}' is undefined on at least one fold: no fold-level test")
         else:
-            assert a.cv is not None  # noqa: S101 - implied by same_folds
+            assert a.cv is not None
             folds = a.cv.fold_results
             out.cv_metric = cv_metric
             out.cv_ttest = corrected_resampled_ttest(

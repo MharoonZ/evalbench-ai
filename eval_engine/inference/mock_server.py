@@ -225,14 +225,15 @@ class MockLLMApp:
 
         if self._sem is None:
             self._sem = asyncio.Semaphore(cfg.max_concurrency)
-        self.waiting += 1
-        self.max_waiting = max(self.max_waiting, self.waiting)
-        acquired = False
-        try:
+        if self._sem.locked():  # only requests that actually have to wait count as queued
+            self.waiting += 1
+            self.max_waiting = max(self.max_waiting, self.waiting)
+            try:
+                await self._sem.acquire()
+            finally:
+                self.waiting -= 1
+        else:
             await self._sem.acquire()
-            acquired = True
-        finally:
-            self.waiting -= 1
         self.running += 1
         self.max_running = max(self.max_running, self.running)
         try:
@@ -246,8 +247,7 @@ class MockLLMApp:
             self.outcomes["ok"] += 1
         finally:
             self.running -= 1
-            if acquired:
-                self._sem.release()
+            self._sem.release()
 
     def _usage(self, prompt_tokens: int, n_tokens: int) -> dict[str, int]:
         return {

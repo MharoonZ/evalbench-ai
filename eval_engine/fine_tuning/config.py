@@ -84,7 +84,7 @@ class DataConfig(_Strict):
     validation_path: str | None = None
     test_path: str | None = Field(None, description="Held-out test JSONL. When omitted the test split is carved out of train_path")
     split_ratios: dict[str, float] = Field(default_factory=lambda: {"train": 0.8, "validation": 0.1, "test": 0.1})
-    max_length: int = Field(64, ge=8, le=8192, description="Maximum tokens per example (prompt + completion)")
+    max_length: int = Field(64, ge=4, le=8192, description="Maximum tokens per example (prompt + completion)")
     train_on_prompt: bool = Field(False, description="Also compute the loss on prompt tokens (default: completion only)")
     deduplicate: bool = Field(True, description="Drop exact duplicate (prompt, completion) rows inside each split")
     on_contamination: Literal["report", "fail", "drop"] = Field(
@@ -106,11 +106,11 @@ class DataConfig(_Strict):
 
 
 class TrainingConfig(_Strict):
-    learning_rate: float = Field(3e-3, gt=0)
+    learning_rate: float = Field(4e-3, gt=0)
     batch_size: int = Field(16, ge=1, le=1024)
     eval_batch_size: int = Field(32, ge=1, le=1024)
     gradient_accumulation_steps: int = Field(1, ge=1, le=256)
-    num_epochs: float = Field(4.0, gt=0)
+    num_epochs: float = Field(16.0, gt=0)
     max_steps: int | None = Field(None, ge=1, description="Optimizer-step budget; overrides num_epochs when set")
     lr_scheduler: Literal["constant", "linear", "cosine"] = "cosine"
     warmup_steps: int = Field(0, ge=0)
@@ -120,7 +120,7 @@ class TrainingConfig(_Strict):
     mixed_precision: Literal["off", "fp16", "bf16"] = Field("off", description="Applied on CUDA only; reported as not applied on CPU")
     logging_steps: int = Field(1, ge=1, description="Record train loss / LR every N optimizer steps")
     eval_steps: int = Field(10, ge=1, description="Compute validation loss every N optimizer steps")
-    save_steps: int | None = Field(20, ge=1, description="Write a checkpoint every N optimizer steps (None = only the final one)")
+    save_steps: int | None = Field(50, ge=1, description="Write a checkpoint every N optimizer steps (None = only the final one)")
     save_best: bool = Field(True, description="Track the checkpoint with the lowest validation loss")
     load_best_at_end: bool = Field(True, description="Evaluate / export the best checkpoint rather than the last step")
     keep_last_k: int = Field(2, ge=1, description="Keep the K most recent checkpoints (the best one is always kept)")
@@ -179,6 +179,12 @@ class FineTuneConfig(_Strict):
     dpo: DPOSettings = Field(default_factory=DPOSettings)
     evaluation: EvalSettings = Field(default_factory=EvalSettings)
     device: Literal["auto", "cpu", "cuda"] = "auto"
+    num_threads: int | None = Field(
+        None,
+        ge=1,
+        description="CPU threads PyTorch may use during the run. None = 1 for the tiny demo model (thread hand-off costs "
+        "far more than it saves on such small matrices, and contention with other processes is ruinous), PyTorch's default otherwise",
+    )
 
     @property
     def is_synthetic_demo(self) -> bool:
@@ -195,7 +201,8 @@ def default_config(method: str = "sft", **overrides: Any) -> FineTuneConfig:
     base: dict[str, Any] = {"method": method, "name": f"tiny-synthetic-{method}"}
     if method in ("lora", "qlora"):
         # Adapters start at zero and have far fewer parameters, so they tolerate (and need) a larger LR.
-        base["training"] = {"learning_rate": 1e-2, "num_epochs": 6}
+        base["training"] = {"learning_rate": 5e-3, "num_epochs": 8}
+        base["lora"] = {"r": 16, "alpha": 32}
     elif method == "dpo":
         base["training"] = {"learning_rate": 1e-3, "num_epochs": 2, "eval_steps": 5, "save_steps": 10}
     base.update(overrides)

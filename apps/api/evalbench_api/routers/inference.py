@@ -450,7 +450,8 @@ def list_benchmarks(
     group_id: uuid.UUID | None = None,
     kind: Literal["benchmark", "sweep_point", "precision"] | None = None,
 ) -> Any:
-    """Newest first. ``kind`` is filtered after paging the other criteria only when given (small tables)."""
+    """List benchmarks, newest first (summary without chart series). Sweep points and precision
+    experiments are rows of the same collection; filter them with ``kind`` / ``group_id``."""
     stmt = select(InferenceBenchmark).order_by(InferenceBenchmark.created_at.desc(), InferenceBenchmark.id)
     if project_id:
         stmt = stmt.where(InferenceBenchmark.project_id == project_id)

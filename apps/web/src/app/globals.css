@@ -1,0 +1,201 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Neutral surfaces, one accent (indigo), semantic colours only for status.
+ * Chart tokens follow the validated categorical palette (see README "Charts"): the dark column is
+ * the same hues re-stepped for the dark surface, not an automatic flip.
+ */
+:root {
+  color-scheme: light;
+  --background: #f7f7f8;
+  --surface: #ffffff;
+  --surface-2: #f2f2f4;
+  --surface-3: #e9e9ec;
+  --border: #e3e3e7;
+  --border-strong: #c9c9cf;
+  --foreground: #17171a;
+  --muted-foreground: #5c5c66;
+  --subtle-foreground: #71717b;
+  --accent: #4338ca;
+  --accent-hover: #3730a3;
+  --accent-foreground: #ffffff;
+  --accent-soft: #eef0ff;
+  --accent-text: #4338ca;
+  --ring: #6366f1;
+
+  --success: #0a7a1f;
+  --success-soft: #e7f6ea;
+  --success-solid: #0aac23;
+  --warning: #8a5a00;
+  --warning-soft: #fdf3d8;
+  --warning-solid: #fbb315;
+  --danger: #b92627;
+  --danger-soft: #fdeaea;
+  --danger-solid: #dc3c3d;
+  --info: #1b64be;
+  --info-soft: #e6f0fd;
+  --neutral-soft: #ededf0;
+
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+  --chart-grid: #e7e7e7;
+  --chart-axis: #c2c2c2;
+  --chart-ink: #17171a;
+  --chart-ink-2: #666666;
+  --diff-add: #e6f6e9;
+  --diff-add-strong: #0a7a1f;
+  --diff-del: #fdeaea;
+  --diff-del-strong: #b92627;
+  --diff-hunk: #eef0ff;
+  --shadow: 0 1px 2px rgba(16, 16, 24, 0.05), 0 1px 1px rgba(16, 16, 24, 0.03);
+  --shadow-lg: 0 12px 32px rgba(16, 16, 24, 0.14), 0 2px 6px rgba(16, 16, 24, 0.06);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0d0d0e;
+  --surface: #191919;
+  --surface-2: #212123;
+  --surface-3: #2a2a2d;
+  --border: #2c2c30;
+  --border-strong: #46464c;
+  --foreground: #efeff1;
+  --muted-foreground: #a3a3ad;
+  --subtle-foreground: #8b8b95;
+  --accent: #6366f1;
+  --accent-hover: #7c7ff5;
+  --accent-foreground: #ffffff;
+  --accent-soft: #23234a;
+  --accent-text: #a5b4fc;
+  --ring: #818cf8;
+
+  --success: #53c556;
+  --success-soft: #12301a;
+  --success-solid: #0aac23;
+  --warning: #f5b83d;
+  --warning-soft: #36290a;
+  --warning-solid: #fbb315;
+  --danger: #f47c7c;
+  --danger-soft: #3a1717;
+  --danger-solid: #dc3c3d;
+  --info: #6aabf1;
+  --info-soft: #132a45;
+  --neutral-soft: #2a2a2d;
+
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+  --chart-grid: #303030;
+  --chart-axis: #474747;
+  --chart-ink: #efefef;
+  --chart-ink-2: #9c9c9c;
+  --diff-add: #12301a;
+  --diff-add-strong: #53c556;
+  --diff-del: #3a1717;
+  --diff-del-strong: #f47c7c;
+  --diff-hunk: #1d1d3a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-solid: var(--success-solid);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-solid: var(--warning-solid);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-solid: var(--danger-solid);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-neutral-soft: var(--neutral-soft);
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --shadow-card: var(--shadow);
+  --shadow-pop: var(--shadow-lg);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss03", "calt";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  code, kbd, pre, samp {
+    font-family: var(--font-mono);
+    font-feature-settings: "liga" 0;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary, label[for] {
+    cursor: pointer;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* Recharts: no focus outline box around the svg wrapper, keep per-mark focus. */
+.recharts-wrapper:focus, .recharts-surface:focus { outline: none; }
+.recharts-wrapper:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

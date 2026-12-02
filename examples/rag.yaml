@@ -1,0 +1,36 @@
+# Offline RAG evaluation on the bundled SYNTHETIC corpus (a fictional organisation) - no API key, no
+# downloads, CPU only:
+#   evalbench rag evaluate --config examples/rag.yaml
+#
+# Everything runs in memory. The embedding is a lightweight lexical hashing embedding (not a neural
+# model) and the generator is the deterministic mock provider (not a language model), so the numbers
+# demonstrate the pipeline and its failure modes; they say nothing about real models.
+name: offline-rag-demo
+seed: 7
+
+corpus:
+  path: ../benchmarks/rag/corpus        # a directory or a single PDF / TXT / MD / JSON file
+  is_synthetic: true
+questions:
+  path: ../benchmarks/rag/questions.json
+
+chunking: {strategy: recursive, chunk_size: 400, chunk_overlap: 50}
+embedding: {kind: hashing, model: hashing-v1}
+retrieval: {strategy: hybrid, top_k: 3, reranker: none}
+context: {max_chars: 1200}
+generator: {name: mock-strong, provider: mock, model_id: mock-strong}
+judge:                                   # optional: adds judge_* metrics (model-based estimates)
+  model: {name: mock-judge, provider: mock, model_id: mock-judge}
+
+# One experiment per combination (here 2 x 3 = 6). Remove the block to run a single configuration.
+sweep:
+  chunking.chunk_size: [150, 400]
+  retrieval.strategy: [bm25, dense, hybrid]
+
+# Real models:
+#   embedding: {kind: api, model: text-embedding-3-small, base_url: https://api.openai.com/v1,
+#               api_key_env: OPENAI_API_KEY}          # the NAME of the variable, never the key
+#   embedding: {kind: sentence-transformers, model: sentence-transformers/all-MiniLM-L6-v2}
+#               # needs `pip install sentence-transformers` and the model available locally
+#   generator: {name: claude, provider: anthropic, model_id: claude-opus-5-5, api_key_env: ANTHROPIC_API_KEY}
+#   retrieval: {strategy: hybrid, top_k: 5, reranker: cross-encoder}   # also needs sentence-transformers

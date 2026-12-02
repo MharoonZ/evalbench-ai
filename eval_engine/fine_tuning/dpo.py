@@ -117,7 +117,7 @@ def dpo_loss(policy_chosen: Any, policy_rejected: Any, reference_chosen: Any, re
     ``reward`` is ``beta * (log pi - log pi_ref)``; ``reward_accuracy`` is the share of pairs whose chosen
     reward exceeds the rejected one. With policy == reference every logit is 0 and the loss is ln 2.
     """
-    import torch.nn.functional as F  # noqa: N812
+    import torch.nn.functional as F
 
     logits = (policy_chosen - reference_chosen) - (policy_rejected - reference_rejected)
     loss = -F.logsigmoid(beta * logits).mean()
@@ -303,7 +303,8 @@ def train_dpo_trl(
 ) -> TrainOutcome:
     """Run TRL's ``DPOTrainer`` for ``plan.total_steps`` optimizer steps and translate its logs."""
     from datasets import Dataset
-    from transformers import TrainerCallback
+    from datasets.utils import logging as datasets_logging
+    from transformers import PrinterCallback, TrainerCallback
     from trl import DPOConfig, DPOTrainer
 
     t = cfg.training
@@ -386,16 +387,25 @@ def train_dpo_trl(
     reference = copy.deepcopy(policy).eval()
     for p in reference.parameters():
         p.requires_grad_(False)
-    trainer = DPOTrainer(
-        model=policy,
-        ref_model=reference,
-        args=args,
-        train_dataset=Dataset.from_list([_conversational(e) for e in train]),
-        eval_dataset=Dataset.from_list([_conversational(e) for e in validation]) if has_validation else None,
-        processing_class=tokenizer,
-        callbacks=[Bridge()],
-    )
-    trainer.train()
+    # TRL / datasets print progress bars and per-step dicts to stdout, which would corrupt `--json` output
+    # and worker logs; the same information reaches the caller through the Bridge callback instead.
+    bars_were_enabled = datasets_logging.is_progress_bar_enabled()
+    datasets_logging.disable_progress_bar()
+    try:
+        trainer = DPOTrainer(
+            model=policy,
+            ref_model=reference,
+            args=args,
+            train_dataset=Dataset.from_list([_conversational(e) for e in train]),
+            eval_dataset=Dataset.from_list([_conversational(e) for e in validation]) if has_validation else None,
+            processing_class=tokenizer,
+            callbacks=[Bridge()],
+        )
+        trainer.remove_callback(PrinterCallback)
+        trainer.train()
+    finally:
+        if bars_were_enabled:
+            datasets_logging.enable_progress_bar()
     policy.eval()
     outcome.final_step = int(trainer.state.global_step)
     outcome.epochs_completed = round(outcome.final_step * t.gradient_accumulation_steps / plan.batches_per_epoch, 4)

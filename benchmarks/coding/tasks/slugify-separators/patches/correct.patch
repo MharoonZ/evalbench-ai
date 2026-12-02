@@ -1,0 +1,16 @@
+diff --git a/textkit/slug.py b/textkit/slug.py
+--- a/textkit/slug.py
++++ b/textkit/slug.py
+@@ -15,9 +15,9 @@
+     for char in text.lower():
+         if char.isascii() and char.isalnum():
+             out.append(char)
+-        else:
++        elif out and out[-1] != SEPARATOR:
+             out.append(SEPARATOR)
+-    slug = "".join(out)
++    slug = "".join(out).strip(SEPARATOR)
+     if max_length is not None:
+-        slug = slug[:max_length]
++        slug = slug[:max_length].strip(SEPARATOR)
+     return slug

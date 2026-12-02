@@ -73,6 +73,12 @@ class PrecisionConfig(BaseModel):
     eval_sequences: int = Field(16, ge=1, le=256)
     timing_iterations: int = Field(15, ge=1, le=500)
     timing_warmup: int = Field(2, ge=0, le=50)
+    num_threads: int | None = Field(
+        1,
+        ge=1,
+        le=256,
+        description="Intra-op threads during the experiment (restored afterwards); None keeps torch's setting",
+    )
 
 
 class PrecisionVariantResult(BaseModel):
@@ -338,6 +344,26 @@ def run_precision_experiment(
     object with ``.logits``) ``eval_ids`` (held-out token ids, ``[B, T]``) is required.
     """
     config = config or PrecisionConfig()
+    previous = torch.get_num_threads()
+    if config.num_threads is not None:
+        # Tiny tensors gain nothing from intra-op parallelism, and on a busy host thread
+        # oversubscription makes timings wildly noisy; pin for the experiment and restore afterwards.
+        torch.set_num_threads(config.num_threads)
+    try:
+        return _run(config, model, eval_ids, quality_hook, model_description, is_synthetic, cancel)
+    finally:
+        torch.set_num_threads(previous)
+
+
+def _run(
+    config: PrecisionConfig,
+    model: nn.Module | None,
+    eval_ids: torch.Tensor | None,
+    quality_hook: QualityHook | None,
+    model_description: str | None,
+    is_synthetic: bool | None,
+    cancel: CancellationToken | None,
+) -> PrecisionReport:
     if config.device == "cuda" and not torch.cuda.is_available():
         raise PrecisionUnavailable(
             "device 'cuda' requested but CUDA is not available on this host; the GPU path is untested"

@@ -73,8 +73,8 @@ def krippendorff_alpha(
     ``ratings`` is a raters x units matrix; ``None`` marks a missing rating. Values must be numeric
     (encode nominal categories as integers). Returns ``None`` if fewer than two pairable values exist.
     """
-    units = list(zip(*ratings, strict=True)) if ratings else []
-    units = [[v for v in u if v is not None] for u in units]
+    columns = list(zip(*ratings, strict=True)) if ratings else []
+    units = [[v for v in column if v is not None] for column in columns]
     units = [u for u in units if len(u) >= 2]
     if not units:
         return None

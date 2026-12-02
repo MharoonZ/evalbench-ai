@@ -12,7 +12,18 @@ from sqlalchemy import func, select
 
 from eval_engine.core.types import EvaluationTask, ScorerSpec
 from eval_engine.scorers import UnknownScorerError, create_scorer
-from evalbench_api.deps import DB, CurrentUser, Editor, Page, Paging, audit, get_or_404, get_project, make_page, paginate
+from evalbench_api.deps import (
+    DB,
+    CurrentUser,
+    Editor,
+    Page,
+    Paging,
+    audit,
+    get_or_404,
+    get_project,
+    make_page,
+    paginate,
+)
 from evalbench_api.errors import Unprocessable
 from evalbench_api.models import EvaluationTaskRow, ModelConfigRow
 from evalbench_api.schemas.common import ORM

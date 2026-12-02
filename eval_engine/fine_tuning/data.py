@@ -441,7 +441,14 @@ def prepare_splits(
     report.split_source = "files" if test is not None and validation is not None else ("mixed" if test is not None or validation is not None else "ratio")
     for name in ("train", "validation", "test"):
         splits[name], report.duplicates[name] = _dedupe(splits[name], drop=cfg.deduplicate)
-    splits, report.contamination = check_contamination(splits, action=cfg.on_contamination)
+    try:
+        splits, report.contamination = check_contamination(splits, action=cfg.on_contamination)
+    except DataContaminationError as exc:
+        # Re-raise with the *whole* data report so that a failed run still records what was found.
+        report.contamination = ContaminationReport.model_validate(exc.report)
+        report.splits = {k: len(v) for k, v in splits.items()}
+        report.warnings.append(str(exc))
+        raise DataContaminationError(str(exc), report=report.model_dump(mode="json")) from exc
     if cfg.max_train_samples is not None:
         splits["train"] = splits["train"][: cfg.max_train_samples]
     if cfg.max_eval_samples is not None:
@@ -620,7 +627,7 @@ def validate_chat_template(
             with_prompt = render_chat(tokenizer, ex.prompt_messages, add_generation_prompt=True)
             without_prompt = render_chat(tokenizer, ex.prompt_messages, add_generation_prompt=False)
             full = render_chat(tokenizer, ex.messages, add_generation_prompt=False)
-            prompt_ids, completion_ids, prefix_ok = encode_completion(tokenizer, ex.prompt_messages, ex.completion)
+            _, completion_ids, prefix_ok = encode_completion(tokenizer, ex.prompt_messages, ex.completion)
         except Exception as exc:  # jinja errors, role alternation errors raised by strict templates ...
             report.errors.append(f"chat template failed to render example '{ex.id}': {type(exc).__name__}: {exc}"[:500])
             break

@@ -7,6 +7,8 @@ from typing import Any, Literal
 
 import numpy as np
 from pydantic import BaseModel, Field
+from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.cluster import KMeans
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import (
@@ -17,6 +19,7 @@ from sklearn.ensemble import (
 )
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LinearRegression, LogisticRegression, Ridge
+from sklearn.model_selection import StratifiedKFold
 from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -63,6 +66,44 @@ class AlgorithmInfo(BaseModel):
     requires: str | None = Field(None, description="Optional dependency this algorithm needs")
     available: bool = True
     unavailable_reason: str | None = None
+
+
+class CalibratedSVC(ClassifierMixin, BaseEstimator):  # type: ignore[misc]
+    """SVC whose probabilities come from Platt (sigmoid) scaling.
+
+    The calibrator is fitted on out-of-fold decision values from a seeded, stratified 5-fold CV *of the
+    data passed to fit*, then the SVC itself is refitted on all of that data
+    (``CalibratedClassifierCV(ensemble=False)``). Exposing ``C`` / ``kernel`` / ``gamma`` directly keeps
+    the hyperparameter names identical to every other model in the search space.
+    """
+
+    def __init__(self, C: float = 1.0, kernel: str = "rbf", gamma: str = "scale", random_state: int = 0) -> None:
+        self.C = C
+        self.kernel = kernel
+        self.gamma = gamma
+        self.random_state = random_state
+
+    def fit(self, X: Any, y: Any) -> CalibratedSVC:
+        y_arr = np.asarray(y)
+        _, counts = np.unique(y_arr, return_counts=True)
+        folds = int(min(5, counts.min()))
+        if folds < 2:
+            raise MLConfigError("the SVM needs at least 2 training samples per class to calibrate probabilities")
+        base = SVC(C=self.C, kernel=self.kernel, gamma=self.gamma, random_state=self.random_state)
+        cv = StratifiedKFold(n_splits=folds, shuffle=True, random_state=self.random_state)
+        self.model_ = CalibratedClassifierCV(base, method="sigmoid", cv=cv, ensemble=False).fit(X, y_arr)
+        self.classes_ = self.model_.classes_
+        self.n_features_in_ = int(np.asarray(X).shape[1])
+        return self
+
+    def predict_proba(self, X: Any) -> np.ndarray:
+        out: np.ndarray = self.model_.predict_proba(X)
+        return out
+
+    def predict(self, X: Any) -> np.ndarray:
+        # argmax of the calibrated probabilities, so predictions and probabilities never disagree
+        out: np.ndarray = self.classes_[np.argmax(self.predict_proba(X), axis=1)]
+        return out
 
 
 def _hp(name: str, type_: str, default: Any, description: str, **kw: Any) -> HyperparameterSpec:
@@ -130,7 +171,7 @@ _REGISTRY: dict[str, AlgorithmInfo] = {
         ),
         AlgorithmInfo(
             name="svm", display_name="Support vector machine", family="kernel", task_types=["classification", "regression"],
-            description="SVC / SVR. Classifier probabilities come from Platt scaling fitted by internal 5-fold CV on the training data.",
+            description="SVC / SVR. Classifier probabilities come from Platt scaling fitted on out-of-fold decision values (internal 5-fold CV of the training data).",
             hyperparameters=[
                 _hp("C", "float", 1.0, "Penalty for margin violations", low=1e-3, high=1e3, log=True),
                 _hp("kernel", "categorical", "rbf", "Kernel", choices=["rbf", "linear", "poly", "sigmoid"]),
@@ -248,7 +289,9 @@ def build_estimator(algorithm: str, task_type: TaskType, params: dict[str, Any] 
     info = get_algorithm(algorithm)
     if task_type not in info.task_types:
         raise MLConfigError(f"algorithm '{algorithm}' does not support {task_type} (supports {info.task_types}); try one of {algorithms_for(task_type)}")
-    kw = validate_params(algorithm, params or {})
+    # Start from the registry defaults so that what `list_algorithms()` advertises is what actually runs
+    # (scikit-learn's own defaults differ in places, e.g. KMeans(n_clusters=8)).
+    kw = validate_params(algorithm, {**{h.name: h.default for h in info.hyperparameters}, **(params or {})})
     clf = task_type == "classification"
     if algorithm == "mlp":
         reason = torch_unavailable_reason()
@@ -256,18 +299,14 @@ def build_estimator(algorithm: str, task_type: TaskType, params: dict[str, Any] 
             raise MLUnavailableError(reason)
         return (TorchMLPClassifier if clf else TorchMLPRegressor)(random_state=seed, **kw)
     builders: dict[str, Callable[[], Any]] = {
-        "logistic_regression": lambda: LogisticRegression(**{"max_iter": 1000, **kw}),
+        "logistic_regression": lambda: LogisticRegression(random_state=seed, **kw),
         "linear_regression": lambda: LinearRegression(**kw),
-        "ridge": lambda: Ridge(**kw),
-        "random_forest": lambda: (RandomForestClassifier if clf else RandomForestRegressor)(
-            random_state=seed, n_jobs=1, **{"max_features": "sqrt", **kw}
-        ),
+        "ridge": lambda: Ridge(random_state=seed, **kw),
+        "random_forest": lambda: (RandomForestClassifier if clf else RandomForestRegressor)(random_state=seed, n_jobs=1, **kw),
         "gradient_boosting": lambda: (GradientBoostingClassifier if clf else GradientBoostingRegressor)(random_state=seed, **kw),
         "knn": lambda: (KNeighborsClassifier if clf else KNeighborsRegressor)(**kw),
-        # probability=True fits Platt scaling with an internal, seeded 5-fold CV on the training data so
-        # that ROC / calibration / log-loss diagnostics are available for the SVM too.
-        "svm": lambda: SVC(probability=True, random_state=seed, **kw) if clf else SVR(**kw),
-        "kmeans": lambda: KMeans(random_state=seed, **{"n_init": 10, **kw}),
+        "svm": lambda: CalibratedSVC(random_state=seed, **kw) if clf else SVR(**kw),
+        "kmeans": lambda: KMeans(random_state=seed, **kw),
     }
     return builders[algorithm]()
 

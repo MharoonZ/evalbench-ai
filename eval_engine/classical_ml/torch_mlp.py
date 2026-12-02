@@ -175,7 +175,12 @@ class _TorchMLPBase(BaseEstimator):  # type: ignore[misc]
 
         with _TRAIN_LOCK:
             saved_rng = torch.get_rng_state()
+            saved_threads = torch.get_num_threads()
             try:
+                # These networks are tiny: intra-op thread pools cost more in synchronisation than they
+                # gain, and a single thread also removes any run-to-run variation in reduction order.
+                if device_name == "cpu":
+                    torch.set_num_threads(1)
                 torch.manual_seed(seed)  # deterministic weight initialisation and dropout masks
                 device = torch.device(device_name)
                 model = MLP(self.n_features_in_, hidden, n_outputs, self.activation, float(self.dropout)).to(device)
@@ -250,6 +255,7 @@ class _TorchMLPBase(BaseEstimator):  # type: ignore[misc]
                 model.to("cpu").eval()  # keep the fitted module on CPU so the pickle loads anywhere
             finally:
                 torch.set_rng_state(saved_rng)
+                torch.set_num_threads(saved_threads)
 
         self.module_ = model
         self.history_ = history

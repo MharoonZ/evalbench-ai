@@ -7,9 +7,25 @@ import json
 
 import pytest
 
-from eval_engine.core.types import EvaluationSample, GenerationRequest, JudgeConfig, MetricStatus, ModelConfig, ModelResponse, ScorerSpec
+from eval_engine.core.types import (
+    EvaluationSample,
+    GenerationRequest,
+    JudgeConfig,
+    MetricStatus,
+    ModelConfig,
+    ModelResponse,
+    ScorerSpec,
+)
 from eval_engine.providers.base import ModelProvider, ProviderCapabilities
-from eval_engine.scorers import ScoreInput, ScoringContext, calibrate_judge, create_scorer, judge_agreement, position_bias_test, wrap_untrusted
+from eval_engine.scorers import (
+    ScoreInput,
+    ScoringContext,
+    calibrate_judge,
+    create_scorer,
+    judge_agreement,
+    position_bias_test,
+    wrap_untrusted,
+)
 from eval_engine.scorers.judge import JudgeError, JudgeRunner, prompt_fingerprint
 
 JUDGE = ModelConfig(name="judge", provider="mock", model_id="mock-judge")
@@ -95,7 +111,7 @@ def test_invalid_output_is_retried_then_fails_never_scored_as_zero(bad):
 
 
 def test_invalid_then_valid_recovers():
-    r, provider = runner(["oops", '{"score": 5, "rationale": "perfect", "evidence": []}'])
+    r, _provider = runner(["oops", '{"score": 5, "rationale": "perfect", "evidence": []}'])
     verdict = asyncio.run(r.judge("correctness", SAMPLE, "Estrin"))
     assert verdict["normalized"] == 1.0 and verdict["verdicts"][0]["attempts"] == 2
 

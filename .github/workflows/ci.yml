@@ -1,0 +1,153 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.11.32"
+  # The whole suite is offline: no API keys, no GPU, no model downloads.
+  HF_HUB_OFFLINE: "1"
+  TRANSFORMERS_OFFLINE: "1"
+
+jobs:
+  python:
+    name: Python - lint, types, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: evalbench
+          POSTGRES_PASSWORD: evalbench
+          POSTGRES_DB: evalbench_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U evalbench" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - name: Install (locked, CPU only)
+        run: uv sync --frozen --extra torch --extra training
+      - name: Ruff
+        run: uv run ruff check .
+      - name: Mypy
+        run: uv run mypy
+      - name: Unit tests
+        run: uv run pytest tests/unit -q
+      - name: Integration tests (SQLite)
+        run: uv run pytest tests/integration -q
+      - name: Integration tests (PostgreSQL + pgvector, real Celery worker via Redis)
+        env:
+          EVALBENCH_TEST_DATABASE_URL: postgresql+psycopg://evalbench:evalbench@localhost:5432/evalbench_test
+          EVALBENCH_TEST_REDIS_URL: redis://localhost:6379/1
+        run: uv run pytest tests/integration -q
+      - name: Migrations apply and match the models
+        env:
+          EVALBENCH_DATABASE_URL: postgresql+psycopg://evalbench:evalbench@localhost:5432/evalbench_test
+        working-directory: apps/api
+        run: |
+          psql "postgresql://evalbench:evalbench@localhost:5432/evalbench_test" -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+          uv run alembic upgrade head
+          uv run alembic check
+      - name: Sandbox and security tests (Docker)
+        run: uv run pytest tests/security -q
+      - name: Offline demo through the CLI
+        run: |
+          uv run evalbench dataset validate benchmarks/llm/synthetic_qa.jsonl
+          uv run evalbench run --config examples/llm.yaml --json > run.json
+          uv run evalbench report "$(python -c 'import json; print(json.load(open("run.json"))["run_id"])')" --format html
+          uv run python examples/custom_scorer.py
+          uv run python examples/custom_provider.py
+
+  web:
+    name: Web - lint, types, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+  e2e:
+    name: End-to-end (API + web, offline demo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [python, web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install
+        run: |
+          uv sync --frozen --extra torch --extra training
+          cd apps/web && npm ci && npx playwright install --with-deps chromium
+      - name: Start API (SQLite, inline jobs) and seed the offline demo
+        run: |
+          nohup scripts/dev_api.sh > api.log 2>&1 &
+          uv run python scripts/seed_demo.py --api-url http://127.0.0.1:8000 --wait 120
+      - name: Build and start the web app
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
+        run: |
+          npm run build
+          nohup npm run start -- --port 3000 > ../../web.log 2>&1 &
+          npx wait-on http://127.0.0.1:3000 --timeout 120000
+      - name: Playwright
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
+        run: npm run e2e
+      - name: Upload logs and report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs
+          path: |
+            api.log
+            web.log
+            apps/web/playwright-report
+          retention-days: 7
+
+  compose:
+    name: Docker Compose configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env && docker compose config --quiet

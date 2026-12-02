@@ -45,6 +45,6 @@
 uv sync --extra torch --extra training      # everything used by the test-suite
 uv run pytest                               # offline suite (SQLite)
 EVALBENCH_TEST_DATABASE_URL=postgresql+psycopg://evalbench:evalbench@localhost:55432/evalbench uv run pytest tests/integration
-uv run ruff check . && uv run ruff format --check .
+uv run ruff check .
 uv run mypy
 ```

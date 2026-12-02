@@ -1,0 +1,46 @@
+diff --git a/textkit/duration.py b/textkit/duration.py
+--- a/textkit/duration.py
++++ b/textkit/duration.py
+@@ -2,21 +2,36 @@
+ 
+ from __future__ import annotations
+ 
+-UNITS = {"s": 1, "m": 60, "h": 3600}
++import re
++
++UNITS = {"d": 86400, "h": 3600, "m": 60, "s": 1}
++_ORDER = "dhms"
++_PART = re.compile(r"(\d+)([dhms])")
+ 
+ 
+ def parse_duration(text: str) -> int:
+-    """Parse a duration such as ``"90s"``, ``"5m"`` or ``"2h"`` into seconds.
++    """Parse a duration such as ``"90s"``, ``"5m"``, ``"2h"`` or ``"1d2h30m"`` into seconds.
+ 
+-    A bare integer string (``"45"``) is taken as seconds.
++    Units (``d``, ``h``, ``m``, ``s``) may be combined from largest to smallest, each at most once, with
++    optional whitespace between the parts. A bare integer string (``"45"``) is taken as seconds.
+     """
+     value = text.strip().lower()
+     if value.isdigit():
+         return int(value)
+-    number, unit = value[:-1], value[-1:]
+-    if unit not in UNITS or not number.isdigit():
++    compact = "".join(value.split())
++    total = 0
++    position = 0
++    last_rank = -1
++    for match in _PART.finditer(compact):
++        rank = _ORDER.index(match.group(2))
++        if match.start() != position or rank <= last_rank:
++            raise ValueError(f"invalid duration: {text!r}")
++        total += int(match.group(1)) * UNITS[match.group(2)]
++        position = match.end()
++        last_rank = rank
++    if position == 0 or position != len(compact):
+         raise ValueError(f"invalid duration: {text!r}")
+-    return int(number) * UNITS[unit]
++    return total
+ 
+ 
+ def format_duration(seconds: int) -> str:

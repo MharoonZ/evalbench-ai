@@ -1,6 +1,8 @@
 # Founding Charter of the Kestrel Ridge Seed Vault Consortium
 
-<!-- SYNTHETIC DOCUMENT: the Kestrel Ridge Seed Vault Consortium is fictional. -->
+<!-- generated for the EvalBench RAG benchmark -->
+
+(Synthetic document: the Kestrel Ridge Seed Vault Consortium is fictional.)
 
 ## Origins
 

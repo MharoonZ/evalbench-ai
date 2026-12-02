@@ -101,6 +101,7 @@ class RelevanceJudgement(BaseModel):
     units: list[str] = Field(default_factory=list, description="Everything that must be found")
     chunk_units: list[list[str]] = Field(default_factory=list, description="Units satisfied by each retrieved chunk, in rank order")
     gains: list[bool] = Field(default_factory=list, description="Collapsed binary gain list")
+    unit_spans: dict[str, tuple[str, int, int]] = Field(default_factory=dict, description="Chunk level: unit -> (doc_key, start, end) of the evidence passage")
     note: str | None = None
 
     def covered(self, positions: Sequence[int] | None = None) -> set[str]:
@@ -187,7 +188,7 @@ def judge_relevance(
             elif set(units) - seen:
                 gains.append(True)
                 seen.update(units)
-        return RelevanceJudgement(level="chunk", units=list(spans), chunk_units=chunk_units, gains=gains, note=note)
+        return RelevanceJudgement(level="chunk", units=list(spans), chunk_units=chunk_units, gains=gains, unit_spans=spans, note=note)
 
     relevant = list(dict.fromkeys(question.relevant_doc_ids))
     chunk_units = [[c.doc_key] if c.doc_key in relevant else [] for c in retrieved]
@@ -223,6 +224,7 @@ def retrieval_metrics(judgement: RelevanceJudgement | None, k: int) -> dict[str,
 # --------------------------------------------------------------------------------------------------
 
 _MARKER = re.compile(r"\[(\d{1,3})\]")
+_LEADING_MARKERS = re.compile(r"^(?:\s*\[\d{1,3}\])+\s*")
 
 
 class Claim(BaseModel):
@@ -234,10 +236,18 @@ class Claim(BaseModel):
 
 
 def split_claims(answer: str) -> list[Claim]:
-    """One claim per sentence of the answer; a ``[n]`` marker belongs to the sentence it follows.
-    Sentences without content words (after removing markers) are not claims."""
+    """One claim per sentence of the answer, with the ``[n]`` markers that belong to it.
+
+    A marker belongs to the sentence it is written in, or - when it stands at the very start of a
+    sentence, as in ``"Claim one. [1] Claim two."`` - to the sentence before it (models put citations on
+    either side of the full stop). Sentences without content words are not claims.
+    """
     claims: list[Claim] = []
     for sentence in split_sentences(answer):
+        leading = _LEADING_MARKERS.match(sentence)
+        if leading and claims:
+            claims[-1].markers.extend(int(m) for m in _MARKER.findall(leading.group(0)))
+            sentence = sentence[leading.end() :]
         markers = [int(m) for m in _MARKER.findall(sentence)]
         text = strip_citations(sentence)
         if content_tokens(text):

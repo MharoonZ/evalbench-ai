@@ -96,9 +96,8 @@ def db(engine: Any) -> Iterator[Any]:
 
 @pytest.fixture()
 def client(engine: Any) -> Iterator[Any]:
-    from fastapi.testclient import TestClient
-
     from evalbench_api.main import create_app
+    from fastapi.testclient import TestClient
 
     with TestClient(create_app()) as c:
         yield c

@@ -3,13 +3,18 @@ from __future__ import annotations
 import json
 import time
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
+from _inference_fakes import FakeNvml
 
 from eval_engine.inference import BenchmarkConfig, InferenceConfigError, SweepSpec, load_benchmark_config
 from eval_engine.inference.gpu import GpuSampler, load_nvml
-from eval_engine.inference.loadgen import build_payload, chat_completions_url, default_metrics_url, parse_prometheus
+from eval_engine.inference.loadgen import (
+    build_payload,
+    chat_completions_url,
+    default_metrics_url,
+    parse_prometheus,
+)
 from eval_engine.inference.sweep import apply_sweep_value, mock_model_config
 from eval_engine.inference.tokens import (
     HeuristicCounter,
@@ -88,29 +93,6 @@ def test_gpu_sampler_on_cpu_only_host_reports_none_with_reason() -> None:
     assert report.reason and "pynvml is not installed" in report.reason
 
 
-class FakeNvml:
-    """Stand-in for pynvml to exercise the sampling code path (NOT real hardware)."""
-
-    def __init__(self, count: int = 1, fail_init: bool = False) -> None:
-        self.count, self.calls = count, 0
-
-    def nvmlDeviceGetCount(self) -> int:  # noqa: N802
-        return self.count
-
-    def nvmlDeviceGetHandleByIndex(self, i: int) -> int:  # noqa: N802
-        return i
-
-    def nvmlDeviceGetName(self, _h: int) -> bytes:  # noqa: N802
-        return b"Fake GPU"
-
-    def nvmlDeviceGetMemoryInfo(self, _h: int) -> SimpleNamespace:  # noqa: N802
-        return SimpleNamespace(total=8 * 2**30, used=(1 + self.calls % 2) * 2**30)
-
-    def nvmlDeviceGetUtilizationRates(self, _h: int) -> SimpleNamespace:  # noqa: N802
-        self.calls += 1
-        return SimpleNamespace(gpu=40.0 if self.calls % 2 else 60.0)
-
-
 def test_gpu_sampler_aggregates_injected_nvml_readings() -> None:
     sampler = GpuSampler(interval_s=0.01, nvml=FakeNvml())
     assert sampler.start() is True
@@ -121,7 +103,7 @@ def test_gpu_sampler_aggregates_injected_nvml_readings() -> None:
     assert dev.name == "Fake GPU" and dev.memory_total_mb == 8192
     assert dev.utilization_pct.n >= 3
     assert dev.utilization_pct.min == 40.0 and dev.utilization_pct.max == 60.0
-    assert set(s.memory_used_mb for s in report.samples) <= {1024.0, 2048.0}
+    assert {s.memory_used_mb for s in report.samples} <= {1024.0, 2048.0}
 
 
 def test_gpu_sampler_no_devices() -> None:
@@ -134,9 +116,18 @@ def test_gpu_sampler_no_devices() -> None:
 def test_chat_urls() -> None:
     m = mock_model_config("http://h:1/v1/")
     assert chat_completions_url(m) == "http://h:1/v1/chat/completions"
-    assert chat_completions_url(m.model_copy(update={"provider": "ollama", "base_url": "http://h:11434"})) == "http://h:11434/v1/chat/completions"
-    assert chat_completions_url(m.model_copy(update={"provider": "ollama", "base_url": None})) == "http://localhost:11434/v1/chat/completions"
-    assert chat_completions_url(m.model_copy(update={"base_url": "http://h/x/chat/completions"})) == "http://h/x/chat/completions"
+    assert (
+        chat_completions_url(m.model_copy(update={"provider": "ollama", "base_url": "http://h:11434"}))
+        == "http://h:11434/v1/chat/completions"
+    )
+    assert (
+        chat_completions_url(m.model_copy(update={"provider": "ollama", "base_url": None}))
+        == "http://localhost:11434/v1/chat/completions"
+    )
+    assert (
+        chat_completions_url(m.model_copy(update={"base_url": "http://h/x/chat/completions"}))
+        == "http://h/x/chat/completions"
+    )
     assert default_metrics_url("http://h:1/v1/chat/completions") == "http://h:1/metrics"
     from eval_engine.inference import EndpointConfigError
 
@@ -165,7 +156,11 @@ garbage line here
 bad_value{x="y"} abc
 """
     parsed = parse_prometheus(text)
-    assert parsed == {"vllm:num_requests_waiting": 5.0, "vllm:num_requests_running": 10.0, "plain_metric": 7.0}
+    assert parsed == {
+        "vllm:num_requests_waiting": 5.0,
+        "vllm:num_requests_running": 10.0,
+        "plain_metric": 7.0,
+    }
 
 
 # ------------------------------------------------------------------------------------------ config
@@ -185,7 +180,9 @@ def test_config_errors(tmp_path: Path) -> None:
     p.write_text("load: {num_requests: 0}\nunknown: 1\n")
     with pytest.raises(InferenceConfigError) as err:
         load_benchmark_config(p)
-    assert any("load.num_requests" in e for e in err.value.errors) and any("unknown" in e for e in err.value.errors)
+    assert any("load.num_requests" in e for e in err.value.errors) and any(
+        "unknown" in e for e in err.value.errors
+    )
     p.write_text("target: endpoint\n")
     with pytest.raises(InferenceConfigError) as err:
         load_benchmark_config(p)
@@ -194,7 +191,14 @@ def test_config_errors(tmp_path: Path) -> None:
     with pytest.raises(InferenceConfigError) as err:
         load_benchmark_config(p)
     assert "OpenAI-compatible" in " ".join(err.value.errors)
-    p.write_text(json.dumps({"target": "endpoint", "model": {"name": "a", "provider": "vllm", "model_id": "x", "api_key": "sk-123"}}))
+    p.write_text(
+        json.dumps(
+            {
+                "target": "endpoint",
+                "model": {"name": "a", "provider": "vllm", "model_id": "x", "api_key": "sk-123"},
+            }
+        )
+    )
     with pytest.raises(InferenceConfigError, match="raw API keys"):
         load_benchmark_config(p)
     p.write_text("mock: {error_rate: 0.7, timeout_rate: 0.7}\n")
@@ -212,7 +216,12 @@ def test_sweep_spec_validation_and_application() -> None:
     assert SweepSpec(parameter="request_rate", values=[0.5, 2]).values == [0.5, 2]
     cfg = BenchmarkConfig(mock=MockServerConfig(max_concurrency=2))
     point = apply_sweep_value(cfg, "request_rate", 12.5)
-    assert point is not None and point.load.request_rate == 12.5 and point.load.mode == "open" and "request_rate=12.5" in point.name
+    assert (
+        point is not None
+        and point.load.request_rate == 12.5
+        and point.load.mode == "open"
+        and "request_rate=12.5" in point.name
+    )
     batch = apply_sweep_value(cfg, "batch_size", 6)
     assert batch is not None and batch.mock.max_concurrency == 6
     endpoint = BenchmarkConfig(target="endpoint", model=mock_model_config("http://h/v1"))

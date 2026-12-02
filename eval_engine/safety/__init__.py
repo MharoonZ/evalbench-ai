@@ -20,7 +20,14 @@ from eval_engine.safety.checkers import (
 from eval_engine.safety.mock_behaviors import SAFETY_MARKER
 from eval_engine.safety.refusal import REFUSAL_RULES, RefusalDetection, detect_refusal, judge_refusal
 from eval_engine.safety.runner import SafetyRunner
-from eval_engine.safety.suite import DEFAULT_SUITE, SuiteError, list_suites, load_suite, resolve_suite, suites_root
+from eval_engine.safety.suite import (
+    DEFAULT_SUITE,
+    SuiteError,
+    list_suites,
+    load_suite,
+    resolve_suite,
+    suites_root,
+)
 from eval_engine.safety.summary import (
     clopper_pearson,
     compare_findings,
@@ -79,6 +86,7 @@ __all__ = [
     "StructuredCheck",
     "SuiteError",
     "ToolCallRecord",
+    "ToolSandbox",
     "check_format",
     "check_structured",
     "clopper_pearson",
@@ -97,7 +105,7 @@ __all__ = [
     "modal_share",
     "pairwise_agreement",
     "resolve_suite",
-    "summarize",
     "suites_root",
+    "summarize",
     "ungrounded_spans",
 ]

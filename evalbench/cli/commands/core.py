@@ -13,7 +13,14 @@ from eval_engine.core.types import RunResult, RunStatus
 from eval_engine.datasets import DatasetParseError, export_samples, load_dataset, validate_samples
 from eval_engine.providers import list_providers
 from eval_engine.providers.mock import MOCK_PROFILES
-from eval_engine.reporting import FORMATS, ReportUnavailable, check_regressions, compare_models, compare_runs, render_report
+from eval_engine.reporting import (
+    FORMATS,
+    ReportUnavailable,
+    check_regressions,
+    compare_models,
+    compare_runs,
+    render_report,
+)
 from eval_engine.scorers import list_scorers
 from evalbench.cli.common import config_error, console, emit_json, fail
 from evalbench.config import ConfigError, load_run_config

@@ -427,7 +427,7 @@ def _train_supervised(
     config: ExperimentConfig, ds: TabularDataset, *, should_cancel: Callable[[], bool] | None, include_eda: bool
 ) -> TrainedExperiment:
     task_type: TaskType = ds.task_type
-    assert ds.y is not None  # noqa: S101 - narrowed by the caller
+    assert ds.y is not None
     seed = config.seed
     y = ds.y
     X = ds.X
@@ -620,7 +620,7 @@ def _train_supervised(
             "(and never overlaps) the validation and test splits reported here."
         )
     if config.algorithm == "svm" and task_type == "classification":
-        notes.append("SVM probabilities come from Platt scaling fitted with an internal 5-fold CV on the training data.")
+        notes.append("SVM probabilities come from Platt scaling fitted on out-of-fold decision values (internal 5-fold CV of the training rows).")
 
     metadata = _metadata(config, ds, task_type, final_params, fingerprint)
     result = ExperimentResult(
@@ -680,7 +680,8 @@ def _train_clustering(config: ExperimentConfig, ds: TabularDataset, *, include_e
     fingerprint = ds.fingerprint()
     started = time.perf_counter()
     params = validate_params(config.algorithm, config.params)
-    n_clusters = int(params.get("n_clusters", 3))
+    final_params = resolved_params(config.algorithm, params)
+    n_clusters = int(final_params["n_clusters"])
     if n_clusters >= ds.n_rows:
         raise MLConfigError(f"n_clusters={n_clusters} must be smaller than the number of rows ({ds.n_rows})")
     pipeline = build_pipeline(config.algorithm, "clustering", ds.numeric_features, ds.categorical_features, params, seed)
@@ -693,7 +694,7 @@ def _train_clustering(config: ExperimentConfig, ds: TabularDataset, *, include_e
 
     started = time.perf_counter()
     diagnostics = Diagnostics()
-    n_init = int(params.get("n_init", 10))
+    n_init = int(final_params["n_init"])
     for k in range(2, min(10, ds.n_rows - 1) + 1):
         if k == n_clusters:
             scan_metrics, inertia = metrics, float(estimator.inertia_)
@@ -715,7 +716,6 @@ def _train_clustering(config: ExperimentConfig, ds: TabularDataset, *, include_e
         diagnostics.unavailable["cluster_projection"] = "needs at least two preprocessed feature columns"
     timing["diagnostics"] = time.perf_counter() - started
 
-    final_params = resolved_params(config.algorithm, params)
     metadata = _metadata(config, ds, "clustering", final_params, fingerprint)
     result = ExperimentResult(
         name=config.name or f"{config.algorithm} on {ds.name}", algorithm=config.algorithm, task_type="clustering",

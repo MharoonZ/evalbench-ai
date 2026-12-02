@@ -4,7 +4,13 @@ Importing this package is cheap; PyTorch, transformers, PEFT and TRL are importe
 functions that need them, so data checks and capability reporting work without the training extras.
 """
 
-from eval_engine.fine_tuning.capabilities import METHODS, Capabilities, MethodAvailability, detect_capabilities, ensure_method_available
+from eval_engine.fine_tuning.capabilities import (
+    METHODS,
+    Capabilities,
+    MethodAvailability,
+    detect_capabilities,
+    ensure_method_available,
+)
 from eval_engine.fine_tuning.config import (
     DataConfig,
     DPOSettings,
@@ -37,10 +43,29 @@ from eval_engine.fine_tuning.data import (
     validate_chat_template,
     validate_roles,
 )
-from eval_engine.fine_tuning.errors import DataContaminationError, DataValidationError, FineTuningError, FineTuningUnavailable
-from eval_engine.fine_tuning.evaluate import EvalComparison, EvalReport, MetricComparison, compare_evals, compare_metric, evaluate_model
+from eval_engine.fine_tuning.errors import (
+    DataContaminationError,
+    DataValidationError,
+    FineTuningError,
+    FineTuningUnavailable,
+)
+from eval_engine.fine_tuning.evaluate import (
+    EvalComparison,
+    EvalReport,
+    MetricComparison,
+    compare_evals,
+    compare_metric,
+    evaluate_model,
+)
 from eval_engine.fine_tuning.pipeline import FineTuneResult, run_finetune
-from eval_engine.fine_tuning.trainer import CheckpointInfo, StepRecord, TrainOutcome, lr_multiplier, plan_steps, train_loop
+from eval_engine.fine_tuning.trainer import (
+    CheckpointInfo,
+    StepRecord,
+    TrainOutcome,
+    lr_multiplier,
+    plan_steps,
+    train_loop,
+)
 
 __all__ = [
     "METHODS",
@@ -91,6 +116,7 @@ __all__ = [
     "prepare_splits",
     "run_finetune",
     "tokenize_examples",
+    "train_loop",
     "validate_chat_template",
     "validate_roles",
 ]

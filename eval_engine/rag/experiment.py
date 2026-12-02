@@ -110,6 +110,7 @@ async def answer_question(
         retrieved,
         correctness_threshold=config.correctness_threshold,
         abstained=result.abstained,
+        index_chunks=retriever.chunks.values(),
     )
     result.correct, result.failure_stage, result.diagnosis = attribution.correct, attribution.stage, attribution.diagnosis
     if judgement is not None and judgement.note:

@@ -6,16 +6,24 @@ import json
 
 import pytest
 
-from eval_engine.core.types import Dataset, EvaluationSample, EvaluationTask, ModelConfig, RunSpec, ScorerSpec
-from eval_engine.reporting import RegressionThreshold, ReportUnavailable, build_manifest, check_regressions, compare_models, compare_runs, render_report
+from eval_engine.core.types import Dataset, EvaluationSample, EvaluationTask, ModelConfig, RetryPolicy, RunSpec, ScorerSpec
+from eval_engine.reporting import (
+    RegressionThreshold,
+    ReportUnavailable,
+    build_manifest,
+    check_regressions,
+    compare_models,
+    compare_runs,
+    render_report,
+)
 from eval_engine.runners import EvaluationRunner
 
 
 def run(models: dict[str, dict], n: int = 40, seed: int = 1, inputs_suffix: str = ""):
     ds = Dataset(name="d", samples=[EvaluationSample(id=f"s{i:02d}", input=f"Q{i}{inputs_suffix}", expected_output=f"answer {i}") for i in range(n)])
-    cfgs = [ModelConfig(name=k, provider="mock", model_id=k, extra={"latency_ms": 0, "verbosity": 0.0, **v}) for k, v in models.items()]
+    cfgs = [ModelConfig(name=k, provider="mock", model_id=k, retry=RetryPolicy(max_retries=0), extra={"latency_ms": 0, "verbosity": 0.0, **v}) for k, v in models.items()]
     task = EvaluationTask(name="t", description="unit test objective", scorers=[ScorerSpec(name="normalized_exact_match", weight=2), ScorerSpec(name="token_f1")])
-    spec = RunSpec(name="unit <run> & co", task=task, models=cfgs, dataset_name="d", dataset_fingerprint=ds.fingerprint(), seed=seed)
+    spec = RunSpec(name="unit <run> & co", task=task, models=cfgs, dataset_name="d", dataset_fingerprint=ds.fingerprint(), seed=seed, max_sample_retries=0)
     result = EvaluationRunner().run_sync(spec, ds)
     result.manifest = build_manifest(spec)
     return result

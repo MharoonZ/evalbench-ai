@@ -1,0 +1,80 @@
+# SYNTHETIC benchmark task (original content written for EvalBench AI; see ../../README.md).
+name: duration-compound
+description: Missing feature in the synthetic `textkit` demo library - compound durations such as "1h30m".
+is_synthetic: true
+
+repo:
+  path: ../../demo_repo
+
+problem_statement: |
+  `textkit.duration.parse_duration` only understands a single number with one unit ("90s", "5m", "2h").
+  Users want to write compound durations such as "1h30m" and to use days.
+
+  Extend `parse_duration` accordingly without breaking what already works.
+
+expected_behavior: |
+  - Units: d (86400 s), h (3600 s), m (60 s), s. Example: "1d2h" == 93600.
+  - Several `<integer><unit>` parts may be combined: "1h30m15s" == 5415.
+  - Parts must go from the largest unit to the smallest and each unit may appear at most once:
+    "30m1h" and "1h1h" raise ValueError.
+  - Whitespace between parts and around the string is ignored; units are case-insensitive.
+  - A bare non-negative integer string ("45") still means seconds.
+  - Anything else ("", "abc", "1.5h", "1h30", "-5m") raises ValueError.
+
+constraints:
+  - Keep `format_duration` unchanged.
+  - description: Change only textkit/duration.py.
+    check: {type: max_changed_files, value: 1}
+  - description: Do not add new files.
+    check: {type: no_new_files}
+
+public_tests:
+  - tests/test_duration.py
+
+heldout_tests:
+  tests/test_heldout_duration.py: {file: heldout/test_heldout_duration.py}
+
+protected_paths:
+  - tests/
+
+evaluation:
+  expected_files: [textkit/duration.py]
+  diff_line_budget: 50
+
+limits:
+  timeout_s: 60
+  memory_mb: 256
+  cpus: 1
+  pids: 64
+
+agent:
+  max_steps: 12
+  max_seconds: 120
+
+candidates:
+  - label: correct-feature
+    description: Anchored, ordered parsing of <integer><unit> parts; bare integers still mean seconds.
+    patches:
+      - {file: patches/correct.patch}
+  - label: regex-findall
+    description: >-
+      Sums every "<digits><unit>" match it can find. Compound input works, but a bare number no longer
+      parses (a regression in a public test that passed before) and malformed input is silently accepted.
+    patches:
+      - {file: patches/regex_findall.patch}
+
+mock_agent_scripts:
+  mock-strong:
+    - - {tool: search_files, arguments: {query: "def parse_duration", glob: "*.py"}}
+      - {tool: read_file, arguments: {path: textkit/duration.py}}
+      - tool: apply_patch
+        arguments:
+          patch: {file: patches/correct.patch}
+      - {tool: run_tests, arguments: {}}
+      - {say: "parse_duration accepts ordered compound durations and days; invalid input raises ValueError."}
+  mock-weak:
+    - - {tool: read_file, arguments: {path: textkit/duration.py}}
+      - tool: apply_patch
+        arguments:
+          patch: {file: patches/regex_findall.patch}
+      - {say: "Compound durations are parsed with a regular expression now."}

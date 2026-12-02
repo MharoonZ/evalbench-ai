@@ -1,0 +1,29 @@
+diff --git a/textkit/stats.py b/textkit/stats.py
+--- a/textkit/stats.py
++++ b/textkit/stats.py
+@@ -3,6 +3,7 @@
+ from __future__ import annotations
+ 
+ import re
++from collections.abc import Iterable
+ 
+ _WORD = re.compile(r"[A-Za-z0-9']+")
+ 
+@@ -20,9 +21,14 @@
+     return counts
+ 
+ 
+-def top_words(text: str, n: int = 3) -> list[tuple[str, int]]:
+-    """Return the ``n`` most frequent words as ``(word, count)``, ties broken alphabetically."""
++def top_words(text: str, n: int = 3, stopwords: Iterable[str] | None = None) -> list[tuple[str, int]]:
++    """Return the ``n`` most frequent words as ``(word, count)``, ties broken alphabetically.
++
++    Words listed in ``stopwords`` (compared case-insensitively) are ignored.
++    """
+     if n < 1:
+         raise ValueError("n must be at least 1")
+-    ranked = sorted(word_counts(text).items(), key=lambda item: (-item[1], item[0]))
++    ignored = {word.lower() for word in stopwords or ()}
++    counts = {word: count for word, count in word_counts(text).items() if word not in ignored}
++    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+     return ranked[:n]

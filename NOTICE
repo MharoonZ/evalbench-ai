@@ -1,0 +1,8 @@
+EvalBench AI
+Copyright 2026 EvalBench AI contributors
+
+Licensed under the Apache License, Version 2.0.
+
+All benchmark data, documents, repositories and prompts under benchmarks/ were written for this project,
+are synthetic, and are licensed under the same terms. See docs/licenses.md for third-party dependencies
+and for the provenance of the datasets bundled with scikit-learn that the ML laboratory can load.

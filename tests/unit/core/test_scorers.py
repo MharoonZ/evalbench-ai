@@ -79,7 +79,7 @@ def test_regex_match():
     assert score("regex_match", "Order #12345 shipped", pattern=r"#\d{5}").value == 1.0
     assert score("regex_match", "Order #12345 shipped", pattern=r"#\d{5}", fullmatch=True).value == 0.0
     assert score("regex_match", "HELLO", pattern="hello", ignore_case=True).value == 1.0
-    with pytest.raises(Exception):  # noqa: B017 - invalid regex surfaces as an error (runner records FAILED)
+    with pytest.raises(Exception):
         score("regex_match", "x", pattern="(")
 
 

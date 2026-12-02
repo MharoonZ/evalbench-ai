@@ -20,11 +20,13 @@ that is the stage that must be fixed first; it does not claim later stages would
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from pydantic import BaseModel
 
 from eval_engine.core.types import MetricResult, MetricStatus
 from eval_engine.rag.metrics import RelevanceJudgement
-from eval_engine.rag.types import FailureStage, RagQuestion, ScoredChunk
+from eval_engine.rag.types import Chunk, FailureStage, RagQuestion, ScoredChunk
 
 
 class Attribution(BaseModel):
@@ -41,7 +43,11 @@ def attribute_failure(
     *,
     correctness_threshold: float = 0.5,
     abstained: bool | None = None,
+    index_chunks: Iterable[Chunk] | None = None,
 ) -> Attribution:
+    """Apply the decision rule above. ``index_chunks`` (all chunks of the index) only refines the wording
+    of retrieval failures: it lets the diagnosis say when *no* chunk contains an evidence passage in full,
+    i.e. when the chunking - not the ranking - made the evidence unretrievable."""
     if correctness is None:
         return Attribution(correct=None, stage=None, diagnosis="Not classified: no answer was generated.")
     if correctness.status != MetricStatus.OK or correctness.value is None:
@@ -66,6 +72,18 @@ def attribute_failure(
         hint = ""
         if judgement.level == "chunk" and any(c.doc_key in question.relevant_doc_ids for c in retrieved):
             hint = " A chunk of a relevant document was retrieved, but not one containing the whole evidence passage."
+        if judgement.unit_spans and index_chunks is not None:
+            chunks = list(index_chunks)
+            split = [
+                unit
+                for unit in missing
+                if not any(c.doc_key == judgement.unit_spans[unit][0] and c.start_char <= judgement.unit_spans[unit][1] and judgement.unit_spans[unit][2] <= c.end_char for c in chunks)
+            ]
+            if split:
+                hint = (
+                    f" No chunk of this index contains {', '.join(split)} in full: the chunking split the passage, so no ranking "
+                    "could have retrieved it. Use larger chunks or more overlap."
+                )
         return Attribution(correct=False, stage="retrieval", diagnosis=f"Retrieval failure: {detail}.{hint}")
     in_context = [i for i, c in enumerate(retrieved) if c.in_context]
     cut = sorted(required - judgement.covered(in_context))

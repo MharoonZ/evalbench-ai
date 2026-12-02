@@ -37,7 +37,6 @@ from evalbench_api.models import (
     ExecutionTrace,
     MetricDefinition,
     MetricResultRow,
-    RunModel,
     SampleResultRow,
 )
 from evalbench_api.services.converters import result_row_to_engine, sample_row_to_engine
@@ -140,7 +139,7 @@ class SqlRunStore:
             run = db.get(EvaluationRun, run_id)
             assert run is not None
             self.run_models = {rm.label: rm.id for rm in run.run_models}
-            self.samples = dict(
+            self.samples: dict[str, uuid.UUID] = dict(
                 db.execute(select(DatasetSample.sample_key, DatasetSample.id).where(DatasetSample.dataset_version_id == run.dataset_version_id)).all()  # type: ignore[arg-type]
             )
         self._last_progress = 0.0

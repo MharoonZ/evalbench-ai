@@ -44,7 +44,7 @@ def _count(db: Any, model: Any, project_id: uuid.UUID | None, *where: Any) -> in
 def overview(db: DB, _: CurrentUser, project_id: uuid.UUID | None = None) -> Any:
     """Aggregated statistics for the dashboard landing page."""
     run_filter = [EvaluationRun.project_id == project_id] if project_id else []
-    status_counts = dict(db.execute(select(EvaluationRun.status, func.count()).where(*run_filter).group_by(EvaluationRun.status)).all())
+    status_counts: dict[str, int] = {str(s): int(n) for s, n in db.execute(select(EvaluationRun.status, func.count()).where(*run_filter).group_by(EvaluationRun.status)).all()}
 
     cells = (
         select(SampleResultRow.status, SampleResultRow.passed, func.count(), func.sum(SampleResultRow.input_tokens), func.sum(SampleResultRow.output_tokens), func.sum(SampleResultRow.cost_usd), func.avg(SampleResultRow.latency_ms))

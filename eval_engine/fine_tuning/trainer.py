@@ -101,7 +101,7 @@ def plan_steps(n_examples: int, cfg: TrainingConfig) -> StepPlan:
         raise FineTuningError("cannot train on an empty dataset")
     batches = math.ceil(n_examples / cfg.batch_size)
     total = cfg.max_steps or max(1, math.ceil(cfg.num_epochs * batches / cfg.gradient_accumulation_steps))
-    warmup = cfg.warmup_steps or int(round(cfg.warmup_ratio * total))
+    warmup = cfg.warmup_steps or round(cfg.warmup_ratio * total)
     return StepPlan(
         n_examples=n_examples,
         batches_per_epoch=batches,
@@ -143,10 +143,13 @@ def micro_batch(n: int, batch_size: int, seed: int, index: int) -> tuple[list[in
 
 
 def directory_digest(path: Path) -> tuple[int, str]:
-    """Total size of a checkpoint and a sha256 over its weight files (stable for identical weights)."""
+    """Total size of a checkpoint (weights + trainer state) and a sha256 over its weight files only
+    (so identical weights give an identical digest, whatever the timings stored in the trainer state)."""
     digest = hashlib.sha256()
     size = 0
     for file in sorted(p for p in path.rglob("*") if p.is_file()):
+        if file.name == INFO_FILE:
+            continue  # the description of the checkpoint is not part of the checkpoint
         size += file.stat().st_size
         if file.name in _NON_WEIGHT_FILES:
             continue
@@ -316,9 +319,10 @@ def train_loop(
         if cancel is not None and cancel.cancelled:
             outcome.stop_reason = "cancelled"
             break
-        loss_sum, extras, epoch = 0.0, {}, 0
+        loss_sum = 0.0
+        extras: dict[str, float] = {}
         for k in range(accumulation):
-            indices, epoch = micro_batch(n_examples, cfg.batch_size, seed, step * accumulation + k)
+            indices, _ = micro_batch(n_examples, cfg.batch_size, seed, step * accumulation + k)
             if amp_dtype is not None:
                 with torch.autocast(device_type="cuda", dtype=amp_dtype):
                     result = loss_fn(indices)

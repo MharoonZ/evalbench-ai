@@ -202,8 +202,9 @@ def compare_on_test_set(
     n_resamples: int = 5000, seed: int = 0,
 ) -> PairedTestSetComparison:  # fmt: skip
     a, b = np.asarray(loss_a, dtype=float), np.asarray(loss_b, dtype=float)
-    boot = paired_bootstrap(a, b, confidence=confidence, n_resamples=n_resamples, seed=seed)
-    perm = paired_permutation_test(a, b, n_resamples=max(n_resamples, 1000), seed=seed)
+    la, lb = [float(v) for v in a], [float(v) for v in b]
+    boot = paired_bootstrap(la, lb, confidence=confidence, n_resamples=n_resamples, seed=seed)
+    perm = paired_permutation_test(la, lb, n_resamples=max(n_resamples, 1000), seed=seed)
     mcnemar = mcnemar_test(a == 0, b == 0) if classification else None
     return PairedTestSetComparison(
         loss=loss, n=boot.n_pairs, mean_loss_a=boot.mean_a, mean_loss_b=boot.mean_b, mean_delta=boot.mean_delta,

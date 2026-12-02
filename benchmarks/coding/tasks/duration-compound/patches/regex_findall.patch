@@ -1,0 +1,32 @@
+diff --git a/textkit/duration.py b/textkit/duration.py
+--- a/textkit/duration.py
++++ b/textkit/duration.py
+@@ -2,21 +2,17 @@
+ 
+ from __future__ import annotations
+ 
+-UNITS = {"s": 1, "m": 60, "h": 3600}
++import re
++
++UNITS = {"d": 86400, "h": 3600, "m": 60, "s": 1}
+ 
+ 
+ def parse_duration(text: str) -> int:
+-    """Parse a duration such as ``"90s"``, ``"5m"`` or ``"2h"`` into seconds.
+-
+-    A bare integer string (``"45"``) is taken as seconds.
+-    """
+-    value = text.strip().lower()
+-    if value.isdigit():
+-        return int(value)
+-    number, unit = value[:-1], value[-1:]
+-    if unit not in UNITS or not number.isdigit():
++    """Parse a duration such as ``"90s"``, ``"5m"``, ``"2h"`` or ``"1h30m"`` into seconds."""
++    parts = re.findall(r"(\d+)([dhms])", text.strip().lower())
++    if not parts:
+         raise ValueError(f"invalid duration: {text!r}")
+-    return int(number) * UNITS[unit]
++    return sum(int(number) * UNITS[unit] for number, unit in parts)
+ 
+ 
+ def format_duration(seconds: int) -> str:

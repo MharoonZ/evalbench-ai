@@ -1,0 +1,13 @@
+.git
+.venv
+**/node_modules
+**/.next
+**/__pycache__
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.evalbench
+var
+docs/screenshots
+apps/web/test-results
+apps/web/playwright-report

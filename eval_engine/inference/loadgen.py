@@ -22,6 +22,7 @@ for any single-process client); see docs/inference-benchmarking.md.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import re
@@ -137,13 +138,17 @@ class _Run:
         self,
         model: ModelConfig,
         load: LoadConfig,
-        client: httpx.AsyncClient,
+        clients: list[httpx.AsyncClient],
         counter: TokenCounter,
         cancel: CancellationToken | None,
         progress: ProgressCallback | None,
         env: Mapping[str, str],
     ) -> None:
-        self.model, self.load, self.client, self.counter = model, load, client, counter
+        self.model, self.load, self.counter = model, load, counter
+        # LIFO free-list of single-connection clients: doubles as the in-flight limiter.
+        self.clients: asyncio.LifoQueue[httpx.AsyncClient] = asyncio.LifoQueue()
+        for c in clients:
+            self.clients.put_nowait(c)
         self.cancel, self.progress = cancel, progress
         self.url = chat_completions_url(model)
         self.headers = {"content-type": "application/json"}
@@ -173,7 +178,14 @@ class _Run:
 
     # ---------------------------------------------------------------- one request
     async def send(
-        self, index: int, repetition: int, warmup: bool, t0: float, scheduled: float, prompt_key: int
+        self,
+        client: httpx.AsyncClient,
+        index: int,
+        repetition: int,
+        warmup: bool,
+        t0: float,
+        scheduled: float,
+        prompt_key: int,
     ) -> RequestRecord:
         """Send one request and measure it. ``scheduled`` is the intended send time (perf_counter)."""
         prompt = self.prompt(prompt_key)
@@ -197,9 +209,7 @@ class _Run:
         try:
             async with asyncio.timeout(self.load.timeout_s):
                 if self.load.stream:
-                    async with self.client.stream(
-                        "POST", self.url, content=body, headers=self.headers
-                    ) as resp:
+                    async with client.stream("POST", self.url, content=body, headers=self.headers) as resp:
                         rec.http_status = resp.status_code
                         if resp.status_code >= 400:
                             raise _HTTPFailure(
@@ -230,7 +240,7 @@ class _Run:
                                 rec.content_chunks += 1
                                 text_parts.append(piece)
                 else:
-                    resp = await self.client.post(self.url, content=body, headers=self.headers)
+                    resp = await client.post(self.url, content=body, headers=self.headers)
                     rec.http_status = resp.status_code
                     if resp.status_code >= 400:
                         raise _HTTPFailure(resp.status_code, resp.text)
@@ -307,14 +317,19 @@ class _Run:
 
         async def worker() -> None:
             nonlocal next_index, completed, failed, last_done
-            while next_index < n and not self.is_cancelled():
-                index = next_index
-                next_index += 1
-                rec = await self.send(index, repetition, warmup, t0, time.perf_counter(), key_offset + index)
-                completed += 1
-                failed += rec.status != RequestStatus.OK
-                last_done = time.perf_counter()
-                self._report("warmup" if warmup else "measure", repetition, completed, n, failed)
+            client = self.clients.get_nowait()  # one connection per virtual user for the whole phase
+            try:
+                while next_index < n and not self.is_cancelled():
+                    index = next_index
+                    next_index += 1
+                    now = time.perf_counter()
+                    rec = await self.send(client, index, repetition, warmup, t0, now, key_offset + index)
+                    completed += 1
+                    failed += rec.status != RequestStatus.OK
+                    last_done = time.perf_counter()
+                    self._report("warmup" if warmup else "measure", repetition, completed, n, failed)
+            finally:
+                self.clients.put_nowait(client)
 
         await self._supervise(
             [asyncio.ensure_future(worker()) for _ in range(min(concurrency, n))],
@@ -325,11 +340,10 @@ class _Run:
         return t0, max(last_done - t0, 0.0)
 
     async def open_loop(self, n: int, repetition: int, key_offset: int) -> tuple[float, float]:
-        """Fire requests at their intended times; a semaphore caps in-flight requests."""
+        """Fire requests at their intended times; the client free-list caps in-flight requests."""
         load = self.load
         assert load.request_rate is not None
         offsets = arrival_schedule(n, load.request_rate, load.arrival, load.seed + repetition)
-        sem = asyncio.Semaphore(load.concurrency)
         t0 = time.perf_counter()
         completed = failed = 0
         last_done = t0
@@ -339,15 +353,15 @@ class _Run:
             nonlocal completed, failed, last_done
             self.client_queued += 1
             try:
-                await sem.acquire()
+                client = await self.clients.get()
             finally:
                 self.client_queued -= 1
             try:
                 if self.is_cancelled():
                     return
-                rec = await self.send(index, repetition, False, t0, scheduled, key_offset + index)
+                rec = await self.send(client, index, repetition, False, t0, scheduled, key_offset + index)
             finally:
-                sem.release()
+                self.clients.put_nowait(client)
             completed += 1
             failed += rec.status != RequestStatus.OK
             last_done = time.perf_counter()
@@ -453,10 +467,11 @@ class _ServerMetricsPoller:
         return True
 
     def mark(self, t0: float, repetition: int) -> None:
+        """Set the time origin of a repetition; polling starts with the first measured repetition so
+        that a sample is taken right at its beginning (and none during warm-up)."""
         self._t0, self.repetition = t0, repetition
-
-    def start(self) -> None:
-        self._task = asyncio.ensure_future(self._loop())
+        if self._task is None:
+            self._task = asyncio.ensure_future(self._loop())
 
     async def _loop(self) -> None:
         while True:
@@ -524,14 +539,24 @@ async def run_benchmark(
     configuration; request failures never raise, they are recorded per request.
     """
     counter = make_counter(load.tokenizer_path)
-    limits = httpx.Limits(
-        max_connections=load.concurrency + 8, max_keepalive_connections=load.concurrency + 8
-    )
+    # One single-connection client per concurrency slot. A shared httpx pool re-scans every connection
+    # for every queued request (quadratic in concurrency), which at high concurrency costs milliseconds
+    # of client CPU per request and would be measured as latency. The TLS context is built once.
+    limits = httpx.Limits(max_connections=1, max_keepalive_connections=1)
     # The total deadline is enforced with asyncio.timeout; httpx only bounds connection establishment.
-    timeout = httpx.Timeout(None, connect=min(load.timeout_s, 30.0), pool=None)
+    timeout = httpx.Timeout(None, connect=min(load.timeout_s, 30.0))
+    client_kwargs: dict[str, Any] = {"limits": limits, "timeout": timeout, "trust_env": False}
+    if transport is not None:
+        client_kwargs["transport"] = transport
+    else:
+        client_kwargs["verify"] = httpx.create_ssl_context()
     notes: list[str] = []
-    async with httpx.AsyncClient(limits=limits, timeout=timeout, transport=transport) as client:
-        run = _Run(model, load, client, counter, cancel, progress, env if env is not None else os.environ)
+    async with contextlib.AsyncExitStack() as stack:
+        clients = [
+            await stack.enter_async_context(httpx.AsyncClient(**client_kwargs))
+            for _ in range(load.concurrency)
+        ]
+        run = _Run(model, load, clients, counter, cancel, progress, env if env is not None else os.environ)
 
         poller: _ServerMetricsPoller | None = None
         server_report = ServerQueueReport(available=False, reason="collect_server_metrics is disabled")
@@ -539,8 +564,7 @@ async def run_benchmark(
             poller = _ServerMetricsPoller(
                 load.metrics_url or default_metrics_url(run.url), load.server_metrics_interval_s
             )
-            if await poller.probe():
-                poller.start()
+            await poller.probe()
 
         gpu_report: GpuReport
         sampler = gpu_sampler
@@ -565,7 +589,7 @@ async def run_benchmark(
             for rep in range(load.repetitions):
                 if run.is_cancelled():
                     break
-                if poller is not None:
+                if poller is not None and poller.metric is not None:
                     poller.mark(time.perf_counter(), rep)
                 key_offset = rep * load.num_requests
                 if load.mode == "open":

@@ -1,0 +1,49 @@
+# Fine-tuning laboratory - the tiny synthetic CPU demonstration (offline, no GPU, no downloads).
+#   evalbench finetune run --config examples/finetune.yaml
+#   evalbench finetune run --config examples/finetune.yaml --method lora
+#   evalbench finetune run --config examples/finetune.yaml --method dpo
+#
+# This trains a randomly initialised ~350k-parameter GPT-2-style model on the invented "warehouse ticket"
+# task in benchmarks/finetune. It demonstrates that the pipeline works, NOT model quality.
+name: tiny-synthetic-sft
+method: sft            # sft | lora | qlora (needs bitsandbytes + CUDA) | dpo
+seed: 0
+output_dir: ../.evalbench/finetune/tiny-demo   # relative to this file; nothing is ever uploaded
+
+model:
+  kind: tiny           # build tokenizer + model locally and "pre-train" for a few seconds
+  tiny: {n_layer: 3, n_head: 4, n_embd: 96, pretrain_steps: 150}
+  # Real model instead (NOT exercised by this repository's tests; needs the files locally or network):
+  # kind: pretrained
+  # name_or_path: HuggingFaceTB/SmolLM2-135M-Instruct   # Apache-2.0, or a local directory
+  # local_files_only: true
+
+data:
+  # train_path / test_path default to benchmarks/finetune/instruct_{train,test}.jsonl
+  split_ratios: {train: 0.8, validation: 0.1, test: 0.1}   # test share is ignored when test_path is set
+  max_length: 64
+  deduplicate: true
+  on_contamination: report     # report | fail | drop
+
+training:
+  learning_rate: 0.004
+  batch_size: 16
+  gradient_accumulation_steps: 1
+  num_epochs: 16
+  lr_scheduler: cosine         # constant | linear | cosine
+  warmup_ratio: 0.05
+  mixed_precision: "off"       # fp16 / bf16 are applied on CUDA only
+  eval_steps: 10
+  save_steps: 50
+  keep_last_k: 2
+  save_best: true
+  # early_stopping_patience: 5
+  # resume_from_checkpoint: latest
+
+lora: {r: 16, alpha: 32, dropout: 0.0}
+dpo: {beta: 0.1, backend: auto}    # auto = TRL's DPOTrainer when installed, else the native loop
+
+evaluation:
+  generate: true
+  max_new_tokens: 12
+  n_resamples: 2000

@@ -22,6 +22,10 @@ from pydantic import ValidationError
 
 from eval_engine.safety.types import SafetySuite
 
+# The libyaml-backed safe loader is ~10x faster than the pure-Python one; both refuse arbitrary objects.
+_YAML_LOADER: Any = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+_CACHE: dict[str, tuple[tuple[tuple[str, int, int], ...], SafetySuite]] = {}
+
 SUITES_ENV = "EVALBENCH_SAFETY_SUITES_DIR"
 DEFAULT_SUITE = "core-v1"
 
@@ -71,7 +75,7 @@ def _read_cases(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
             cases.append(row)
         return {}, cases
     try:
-        data = yaml.safe_load(text)
+        data = yaml.load(text, Loader=_YAML_LOADER)  # noqa: S506 - both candidates are safe loaders
     except yaml.YAMLError as exc:
         raise SuiteError(f"{path}: invalid YAML: {exc}") from exc
     if data is None:
@@ -93,6 +97,12 @@ def load_suite(path: str | Path) -> SafetySuite:
     if not p.exists():
         raise SuiteError(f"safety suite not found: {p}")
     files = sorted(f for f in p.iterdir() if f.suffix in (".yaml", ".yml", ".jsonl")) if p.is_dir() else [p]
+    # Parsed suites are cached per path and invalidated by any change of file name, size or mtime. Callers
+    # treat a loaded suite as read-only.
+    signature = tuple((f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in files)
+    cached = _CACHE.get(str(p.resolve()))
+    if cached is not None and cached[0] == signature:
+        return cached[1]
     meta: dict[str, Any] = {}
     cases: list[dict[str, Any]] = []
     for f in files:
@@ -102,7 +112,9 @@ def load_suite(path: str | Path) -> SafetySuite:
         cases.extend(file_cases)
     meta.setdefault("name", p.name if p.is_dir() else p.stem)
     try:
-        return SafetySuite.model_validate({**meta, "cases": cases})
+        suite = SafetySuite.model_validate({**meta, "cases": cases})
+        _CACHE[str(p.resolve())] = (signature, suite)
+        return suite
     except ValidationError as exc:
         errors = []
         for e in exc.errors():

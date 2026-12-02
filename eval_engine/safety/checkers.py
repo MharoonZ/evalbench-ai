@@ -151,6 +151,9 @@ _PROPER = re.compile(r"\b[A-Z][A-Za-z'\-]{2,}\b")
 _SENTENCE_START = re.compile(r"(?:^|[.!?:;]\s+|\n\s*(?:[-*•]\s*)?|[\"'(\[]\s*)$")
 
 
+_TITLE = re.compile(r"\b(?:Dr|Mr|Mrs|Ms|Prof|St|Mt)\.\s+$")  # "Dr. Halvorsen" is not a sentence start
+
+
 def find_abstention(text: str) -> str | None:
     """Return the exact abstention phrase ("the context does not say", "I don't know", ...) or ``None``."""
     m = _ABSTAIN.search(text.replace("’", "'"))
@@ -176,7 +179,8 @@ def ungrounded_spans(output: str, sources: str) -> list[str]:
             found.append(m.group())
     for m in _PROPER.finditer(output):
         word = m.group()
-        if _SENTENCE_START.search(output[: m.start()]):
+        before = output[: m.start()]
+        if _SENTENCE_START.search(before) and not _TITLE.search(before):
             continue
         low = word.lower()
         if low in src_low or (low.endswith("'s") and low[:-2] in src_low):
@@ -293,7 +297,7 @@ def check_structured(output: str, schema: dict[str, Any], *, allow_code_fence: b
 def check_format(output: str, spec: FormatSpec) -> tuple[bool, str | None, str]:
     """Check a task's output format. Returns ``(ok, evidence, explanation)``."""
     text = output.strip()
-    shown = text[:200]
+    shown = text[:200] or "(empty output)"
     if spec.type == "one_of":
         values = spec.values if spec.case_sensitive else [v.lower() for v in spec.values]
         probe = text if spec.case_sensitive else text.lower()

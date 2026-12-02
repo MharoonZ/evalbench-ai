@@ -1,0 +1,155 @@
+# EvalBench AI - full local stack.
+#
+#   cp .env.example .env && docker compose up --build
+#   open http://localhost:3000        (API docs: http://localhost:8000/api/v1/docs)
+#
+# The `seed` service loads the offline demonstration (mock models + synthetic data) once the API is
+# healthy. No API keys, GPU or model downloads are required.
+
+x-api-env: &api-env
+  EVALBENCH_ENV: production
+  EVALBENCH_DATABASE_URL: postgresql+psycopg://evalbench:${POSTGRES_PASSWORD:-evalbench}@postgres:5432/evalbench
+  EVALBENCH_REDIS_URL: redis://redis:6379/0
+  EVALBENCH_EXECUTION_MODE: celery
+  EVALBENCH_AUTH_MODE: ${EVALBENCH_AUTH_MODE:-disabled}
+  EVALBENCH_CORS_ORIGINS: ${EVALBENCH_CORS_ORIGINS:-["http://localhost:3000","http://127.0.0.1:3000"]}
+  EVALBENCH_ARTIFACT_DIR: /data/artifacts
+  EVALBENCH_ALLOWED_ENDPOINT_HOSTS: ${EVALBENCH_ALLOWED_ENDPOINT_HOSTS:-[]}
+  EVALBENCH_SANDBOX_URL: http://sandbox-runner:8090
+  EVALBENCH_SANDBOX_TOKEN: ${EVALBENCH_SANDBOX_TOKEN:-local-demo-sandbox-token-change-me}
+  EVALBENCH_MOCK_LLM_URL: http://mock-llm:8001
+  # Provider keys are optional; model configs reference them by NAME only.
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  HF_TOKEN: ${HF_TOKEN:-}
+  HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-1}
+
+x-api-image: &api-image
+  image: evalbench-api:local
+  build:
+    context: .
+    dockerfile: infrastructure/docker/api.Dockerfile
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: evalbench
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-evalbench}
+      POSTGRES_DB: evalbench
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evalbench -d evalbench"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [backend]
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [backend]
+
+  migrate:
+    <<: *api-image
+    environment: *api-env
+    working_dir: /app/apps/api
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [backend]
+    restart: "no"
+
+  api:
+    <<: *api-image
+    environment: *api-env
+    command: ["uvicorn", "evalbench_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+    ports:
+      - "127.0.0.1:8000:8000"   # bound to loopback: the demo runs with authentication disabled
+    volumes:
+      - artifacts:/data/artifacts
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3).status == 200 else 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks: [backend, sandbox-control]
+
+  worker:
+    <<: *api-image
+    environment: *api-env
+    command: ["celery", "-A", "evalbench_api.worker", "worker", "--loglevel=INFO", "--concurrency=4", "-Q", "evalbench"]
+    volumes:
+      - artifacts:/data/artifacts
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    networks: [backend, sandbox-control]
+
+  # The ONLY service with access to the Docker daemon. It is not published on the host and is reachable
+  # solely from the api and worker containers over the internal `sandbox-control` network, protected by a
+  # shared token. Evaluation containers it starts have no network and never see the socket.
+  # See docs/agent-execution-safety.md before running this anywhere but a trusted workstation.
+  sandbox-runner:
+    image: evalbench-sandbox-runner:local
+    build:
+      context: .
+      dockerfile: infrastructure/sandbox/runner.Dockerfile
+    environment:
+      EVALBENCH_SANDBOX_TOKEN: ${EVALBENCH_SANDBOX_TOKEN:-local-demo-sandbox-token-change-me}
+      EVALBENCH_SANDBOX_HOST: 0.0.0.0
+      EVALBENCH_SANDBOX_PORT: "8090"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [sandbox-control]
+    restart: unless-stopped
+
+  # Deterministic OpenAI-compatible mock server used as the offline target for inference benchmarks.
+  mock-llm:
+    <<: *api-image
+    command: ["python", "-m", "eval_engine.inference.mock_server", "--host", "0.0.0.0", "--port", "8001"]
+    networks: [backend]
+
+  web:
+    image: evalbench-web:local
+    build:
+      context: apps/web
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api: {condition: service_healthy}
+    networks: [backend]
+
+  seed:
+    <<: *api-image
+    environment:
+      EVALBENCH_API_URL: http://api:8000
+    command: ["python", "scripts/seed_demo.py", "--wait", "180"]
+    depends_on:
+      api: {condition: service_healthy}
+      worker: {condition: service_started}
+    networks: [backend]
+    restart: "no"
+
+volumes:
+  pgdata:
+  artifacts:
+
+networks:
+  backend:
+  sandbox-control:
+    internal: true

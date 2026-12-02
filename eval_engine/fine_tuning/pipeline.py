@@ -171,6 +171,28 @@ def run_finetune(
     """
     import torch
 
+    threads = config.num_threads or (1 if config.model.kind == "tiny" else None)
+    previous_threads = torch.get_num_threads()
+    if threads is not None:
+        torch.set_num_threads(threads)  # process-wide in PyTorch; restored below
+    try:
+        return _run(config, on_log=on_log, on_checkpoint=on_checkpoint, on_stage=on_stage, cancel=cancel, capabilities=capabilities)
+    finally:
+        if threads is not None:
+            torch.set_num_threads(previous_threads)
+
+
+def _run(
+    config: FineTuneConfig,
+    *,
+    on_log: Callable[[StepRecord], None] | None,
+    on_checkpoint: Callable[[CheckpointInfo], None] | None,
+    on_stage: StageCallback | None,
+    cancel: CancellationToken | None,
+    capabilities: Capabilities | None,
+) -> FineTuneResult:
+    import torch
+
     started = time.perf_counter()
     cfg = config.model_copy(deep=True)
     ensure_method_available(cfg.method, capabilities or detect_capabilities())
@@ -224,9 +246,9 @@ def run_finetune(
         result.data_report = report
         stage("data_prepared", {"data_report": report.model_dump(mode="json")})
 
-        base_eval = dpo_mod.evaluate_preferences(model, encoded["test"], label="base", pad_token_id=pad, batch_size=t.eval_batch_size, **_eval_kwargs(cfg))
-        result.base_eval = base_eval.model_dump(mode="json")
-        stage("base_evaluated", {"base_eval": result.base_eval})
+        pref_base = dpo_mod.evaluate_preferences(model, encoded["test"], label="base", pad_token_id=pad, batch_size=t.eval_batch_size, **_eval_kwargs(cfg))
+        result.base_eval = pref_base.model_dump(mode="json")
+        stage("pref_baseuated", {"base_eval": result.base_eval})
 
         backend, why = dpo_mod.resolve_backend(cfg)
         dpo_backend = {"backend": backend, "reason": why}
@@ -258,10 +280,10 @@ def run_finetune(
                 seed=cfg.seed, device=device, on_log=on_log, on_checkpoint=on_checkpoint, cancel=cancel,
             )  # fmt: skip
         if not outcome.cancelled:
-            tuned_eval = dpo_mod.evaluate_preferences(model, encoded["test"], label="tuned", pad_token_id=pad, batch_size=t.eval_batch_size, **_eval_kwargs(cfg))
-            result.tuned_eval = tuned_eval.model_dump(mode="json")
+            pref_tuned = dpo_mod.evaluate_preferences(model, encoded["test"], label="tuned", pad_token_id=pad, batch_size=t.eval_batch_size, **_eval_kwargs(cfg))
+            result.tuned_eval = pref_tuned.model_dump(mode="json")
             if encoded["test"]:
-                result.comparison = dpo_mod.compare_preference_evals(base_eval, tuned_eval, **_eval_kwargs(cfg))
+                result.comparison = dpo_mod.compare_preference_evals(pref_base, pref_tuned, **_eval_kwargs(cfg))
     else:
         default = cfg.data.train_path is None
         train_path = cfg.data.train_path or str(benchmark_dir() / "instruct_train.jsonl")

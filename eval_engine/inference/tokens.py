@@ -105,7 +105,7 @@ def make_counter(tokenizer_path: str | None) -> TokenCounter:
 def _filler(rng: random.Random, n_chars: int) -> str:
     parts: list[str] = []
     size = 0
-    while size < n_chars:
+    while size - 1 < n_chars:  # joined length is size - 1 (no trailing separator)
         word = rng.choice(_WORDS)
         parts.append(word)
         size += len(word) + 1

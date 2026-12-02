@@ -10,7 +10,15 @@ import httpx
 import pytest
 
 from eval_engine.core.cancel import CancellationToken
-from eval_engine.core.types import ChatMessage, FailureCategory, GenerationRequest, ModelConfig, Pricing, RetryPolicy, ToolSpec
+from eval_engine.core.types import (
+    ChatMessage,
+    FailureCategory,
+    GenerationRequest,
+    ModelConfig,
+    Pricing,
+    RetryPolicy,
+    ToolSpec,
+)
 from eval_engine.providers import backoff_delay, create_provider, list_providers, redact
 from eval_engine.providers.registry import UnknownProviderError
 

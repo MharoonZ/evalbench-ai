@@ -1,0 +1,21 @@
+diff --git a/textkit/slug.py b/textkit/slug.py
+--- a/textkit/slug.py
++++ b/textkit/slug.py
+@@ -1,6 +1,8 @@
+ """URL slugs."""
+ 
+ from __future__ import annotations
++
++import re
+ 
+ SEPARATOR = "-"
+ 
+@@ -18,6 +20,8 @@
+         else:
+             out.append(SEPARATOR)
+     slug = "".join(out)
++    while SEPARATOR * 2 in slug:
++        slug = slug.replace(SEPARATOR * 2, SEPARATOR)
+     if max_length is not None:
+         slug = slug[:max_length]
+     return slug

@@ -57,7 +57,7 @@ def create_version(
     if latest_number:
         parent = get_version(db, dataset, latest_number)
         if parent.fingerprint == fingerprint and not allow_duplicate_content:
-            old_splits = dict(db.execute(select(DatasetSample.sample_key, DatasetSample.split).where(DatasetSample.dataset_version_id == parent.id)).all())  # type: ignore[arg-type]
+            old_splits: dict[str, str | None] = dict(db.execute(select(DatasetSample.sample_key, DatasetSample.split).where(DatasetSample.dataset_version_id == parent.id)).all())  # type: ignore[arg-type]
             if old_splits == {s.id: s.split for s in samples}:
                 raise Conflict(
                     f"no changes: content is identical to version {parent.version} (sha256 {fingerprint[:12]}…)",

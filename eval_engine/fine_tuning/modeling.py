@@ -78,6 +78,7 @@ def _load_pretrained(cfg: FineTuneConfig, device: str) -> LoadedModel:
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     src = cfg.model
+    name = str(src.name_or_path)
     kwargs: dict[str, Any] = {"revision": src.revision, "local_files_only": src.local_files_only, "trust_remote_code": False}
     info: dict[str, Any] = {"kind": "pretrained", "name_or_path": src.name_or_path, "revision": src.revision, "quantization": None}
     model_kwargs = dict(kwargs)
@@ -86,10 +87,10 @@ def _load_pretrained(cfg: FineTuneConfig, device: str) -> LoadedModel:
         model_kwargs["device_map"] = "auto"
         info["quantization"] = cfg.quantization.model_dump()
     try:
-        tokenizer = AutoTokenizer.from_pretrained(src.name_or_path, **kwargs)
-        model = AutoModelForCausalLM.from_pretrained(src.name_or_path, **model_kwargs)
+        tokenizer = AutoTokenizer.from_pretrained(name, **kwargs)
+        model: Any = AutoModelForCausalLM.from_pretrained(name, **model_kwargs)
     except (OSError, ValueError, ImportError) as exc:
-        local = Path(str(src.name_or_path)).exists()
+        local = Path(name).exists()
         hint = (
             "the directory exists but is not a loadable causal-LM checkpoint"
             if local

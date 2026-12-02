@@ -71,7 +71,7 @@ def create_app() -> FastAPI:
                 body.extend(chunk)
                 if len(body) > limit:
                     return JSONResponse(envelope("payload_too_large", f"request body exceeds {limit} bytes"), status_code=413)
-            request._body = bytes(body)  # noqa: SLF001 - make the buffered body available downstream
+            request._body = bytes(body)
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
         response.headers.setdefault("X-Content-Type-Options", "nosniff")

@@ -131,7 +131,7 @@ class CodingEvaluator:
 
     def __init__(self, sandbox: SandboxExecutor) -> None:
         self.sandbox = sandbox
-        self._baselines: dict[tuple[str, str, int], BaselineResult] = {}
+        self.baselines: dict[tuple[str, str, int], BaselineResult] = {}
 
     # ------------------------------------------------------------------ sandbox jobs
     def _job(self, spec: CodingTaskSpec, files: Files, commands: list[SandboxCommand], outputs: list[str], overlay: dict[str, str] | None = None) -> SandboxResult:
@@ -190,7 +190,7 @@ class CodingEvaluator:
     def baseline(self, spec: CodingTaskSpec, snapshot: RepositorySnapshot, turn: int = 1) -> BaselineResult:
         """Run the unpatched repository through the harness (cached per snapshot, task and turn)."""
         key = (snapshot.tree_sha256, spec.checksum(), turn)
-        cached = self._baselines.get(key)
+        cached = self.baselines.get(key)
         if cached is not None:
             return cached
         execution = self._execute(spec, snapshot.copy_files(), turn, None)
@@ -204,7 +204,7 @@ class CodingEvaluator:
             usage=execution.usage,
             sandbox=execution.results[0][1].sandbox if execution.results else SandboxInfo(),
         )
-        self._baselines[key] = result
+        self.baselines[key] = result
         return result
 
     # ------------------------------------------------------------------ candidates

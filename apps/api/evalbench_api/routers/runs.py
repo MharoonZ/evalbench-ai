@@ -24,7 +24,19 @@ from eval_engine.reporting import (
     render_report,
 )
 from evalbench_api.db import session_scope
-from evalbench_api.deps import DB, Cfg, CurrentUser, Editor, Page, Paging, audit, get_or_404, get_project, make_page, paginate
+from evalbench_api.deps import (
+    DB,
+    Cfg,
+    CurrentUser,
+    Editor,
+    Page,
+    Paging,
+    audit,
+    get_or_404,
+    get_project,
+    make_page,
+    paginate,
+)
 from evalbench_api.errors import Conflict, NotFound, Unavailable, Unprocessable
 from evalbench_api.jobs import dispatch
 from evalbench_api.models import (

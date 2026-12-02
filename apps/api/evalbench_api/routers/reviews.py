@@ -30,7 +30,18 @@ from eval_engine.human import (
     validate_annotation,
     winner_to_canonical,
 )
-from evalbench_api.deps import DB, CurrentUser, Editor, Paging, Reviewer, audit, get_or_404, get_project, make_page, paginate
+from evalbench_api.deps import (
+    DB,
+    CurrentUser,
+    Editor,
+    Paging,
+    Reviewer,
+    audit,
+    get_or_404,
+    get_project,
+    make_page,
+    paginate,
+)
 from evalbench_api.errors import Conflict, NotFound, Unprocessable
 from evalbench_api.jobs import dispatch
 from evalbench_api.models import (
@@ -551,6 +562,31 @@ def annotate(review_id: uuid.UUID, body: AnnotationIn, db: DB, user: Reviewer) -
     db.commit()
     # deliberately does not reveal other reviewers' judgements or model identities
     return {"id": str(row.id), "revision": row.revision, "review_status": review.status}
+
+
+class SyntheticAnnotationIn(BaseModel):
+    reviewer_label: str = Field(..., min_length=1, max_length=200, description="Name of the simulated reviewer")
+    outcome: str = "preference"
+    preference: int | None = Field(None, ge=1, le=8, description="Canonical orientation (1 = strongly prefer A)")
+    rationale: str = "Synthetic demonstration annotation."
+
+
+@router.post("/{review_id}/synthetic-annotations", status_code=201)
+def add_synthetic_annotation(review_id: uuid.UUID, body: SyntheticAnnotationIn, db: DB, user: Editor) -> Any:
+    """Store a simulated annotation for demonstrations and tests. It is saved with
+    ``annotator_type='synthetic'``, never counts towards a review's human consensus, and is only ever
+    exported in a file of its own."""
+    review = get_or_404(db, HumanReview, review_id, "review")
+    if body.outcome not in OUTCOMES or (body.outcome == "preference") != (body.preference is not None):
+        raise Unprocessable("invalid outcome / preference combination")
+    label = f"synthetic:{body.reviewer_label}"
+    row = _store_annotation(
+        db, review, reviewer_label=label, reviewer_id=None, annotator_type="synthetic", a_shown_first=presentation_order(str(review.id), label),
+        outcome=body.outcome, preference=body.preference, criteria={}, rationale=body.rationale,
+    )  # fmt: skip
+    audit(db, user, "review.synthetic_annotation", "human_review", review.id)
+    db.commit()
+    return {"id": str(row.id), "annotator_type": "synthetic", "revision": row.revision}
 
 
 @router.post("/{review_id}/adjudicate")

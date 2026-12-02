@@ -14,7 +14,19 @@ from sqlalchemy import select
 from eval_engine.core.types import GenerationRequest, ModelConfig, Pricing, RetryPolicy
 from eval_engine.providers import UnknownProviderError, create_provider, get_provider_class
 from evalbench_api.config import Settings
-from evalbench_api.deps import DB, Cfg, CurrentUser, Editor, Page, Paging, audit, get_or_404, get_project, make_page, paginate
+from evalbench_api.deps import (
+    DB,
+    Cfg,
+    CurrentUser,
+    Editor,
+    Page,
+    Paging,
+    audit,
+    get_or_404,
+    get_project,
+    make_page,
+    paginate,
+)
 from evalbench_api.errors import Conflict, Unprocessable
 from evalbench_api.models import ModelConfigRow
 from evalbench_api.services.converters import config_to_row_fields, model_row_to_config

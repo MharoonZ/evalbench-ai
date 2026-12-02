@@ -1,0 +1,56 @@
+# Classical ML comparison on the bundled ORIGINAL SYNTHETIC churn table (categorical features + missing
+# values). Runs offline on CPU in well under a minute:
+#   evalbench ml train --config examples/ml.yaml
+#   evalbench ml train --config examples/ml.yaml --json --output-dir runs/ml-demo
+#
+# Every algorithm below is trained on the same seeded train/validation/test split and the same CV folds,
+# which is what makes the paired significance tests in the comparison valid.
+name: churn-comparison
+seed: 42
+
+dataset:
+  name: synthetic_churn        # bundled; or: {path: my.csv, target: label}  (path is relative to this file)
+
+split:
+  test_size: 0.2               # fractions of the whole dataset
+  val_size: 0.2
+  stratify: true
+
+cv:
+  folds: 5                     # k-fold CV on train+validation; the test split is never part of it
+
+bootstrap:
+  n_resamples: 1000            # confidence intervals of the test metrics
+  confidence: 0.95
+
+diagnostics:
+  learning_curve: true
+  calibration_bins: 10
+  permutation_importance: true
+  slice_min_support: 10
+
+experiments:
+  - algorithm: logistic_regression
+    search:                    # grid search scored by CV on the development set only
+      method: grid
+      param_grid:
+        C: [0.01, 0.1, 1.0, 10.0]
+
+  - algorithm: random_forest
+    params: {n_estimators: 200}
+    search:
+      method: random           # randomized search; ranges become SciPy distributions
+      n_iter: 6
+      param_grid:
+        max_depth: [3, 5, 8, null]
+        min_samples_leaf: {low: 1, high: 10}
+
+  - algorithm: gradient_boosting
+    params: {n_estimators: 100, learning_rate: 0.05, max_depth: 2}
+
+  - algorithm: mlp               # PyTorch MLP (CPU); the GPU path exists but is untested
+    params:
+      hidden_sizes: [32, 16]
+      max_epochs: 60
+      patience: 8
+      learning_rate: 0.005

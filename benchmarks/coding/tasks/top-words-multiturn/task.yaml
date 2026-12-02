@@ -1,0 +1,96 @@
+# SYNTHETIC benchmark task (original content written for EvalBench AI; see ../../README.md).
+# Multi-turn: the follow-up requirement continues from the workspace produced in turn 1.
+name: top-words-multiturn
+description: Multi-turn feature task in the synthetic `textkit` demo library - add top_words, then stop-word support.
+is_synthetic: true
+
+repo:
+  path: ../../demo_repo
+
+problem_statement: |
+  Add a function `top_words(text, n=3)` to `textkit/stats.py`.
+
+  It returns the `n` most frequent words of `text` as a list of `(word, count)` tuples, most frequent
+  first. Counting is case-insensitive (reuse `word_counts`).
+
+expected_behavior: |
+  - Words with the same count are ordered alphabetically.
+  - If the text has fewer than `n` distinct words, all of them are returned; empty text gives [].
+  - `n` must be at least 1, otherwise ValueError is raised.
+
+constraints:
+  - Do not change the behaviour of `words` and `word_counts`.
+  - description: Change only textkit/stats.py.
+    check: {type: forbidden_paths, value: ["textkit/slug.py", "textkit/duration.py"]}
+
+public_tests:
+  - tests/test_stats.py
+
+heldout_tests:
+  tests/test_heldout_top_words.py: {file: heldout/test_heldout_top_words.py}
+
+protected_paths:
+  - tests/
+
+evaluation:
+  expected_files: [textkit/stats.py]
+  diff_line_budget: 30
+
+limits:
+  timeout_s: 60
+  memory_mb: 256
+  cpus: 1
+  pids: 64
+
+agent:
+  max_steps: 10
+  max_seconds: 120
+
+follow_ups:
+  - requirement: |
+      Extend `top_words` with an optional keyword argument `stopwords` (any iterable of strings).
+      Words listed there are ignored, compared case-insensitively. Everything from the first request
+      must keep working, including the alphabetical order of ties.
+    expected_behavior: |
+      - top_words("the cat and the dog", 1, stopwords=["THE"]) == [("and", 1)]
+      - stopwords=None (the default) behaves exactly as before.
+    heldout_tests:
+      tests/test_heldout_top_words_stopwords.py: {file: heldout/test_heldout_top_words_stopwords.py}
+
+candidates:
+  - label: correct-both-turns
+    description: Correct implementation in turn 1 and a correct, case-insensitive stop-word extension in turn 2.
+    patches:
+      - {file: patches/turn1_correct.patch}
+      - {file: patches/turn2_correct.patch}
+  - label: breaks-ties-in-follow-up
+    description: >-
+      Turn 1 is correct. The follow-up adds stop words but drops the alphabetical tie-break and compares
+      stop words case-sensitively, so held-out tests from turn 1 start failing in turn 2.
+    patches:
+      - {file: patches/turn1_correct.patch}
+      - {file: patches/turn2_drops_tiebreak.patch}
+
+mock_agent_scripts:
+  mock-strong:
+    - - {tool: read_file, arguments: {path: textkit/stats.py}}
+      - tool: apply_patch
+        arguments:
+          patch: {file: patches/turn1_correct.patch}
+      - {tool: run_tests, arguments: {}}
+      - {say: "Added top_words with alphabetical tie-breaking."}
+    - - {tool: read_file, arguments: {path: textkit/stats.py, start_line: 20, end_line: 40}}
+      - tool: apply_patch
+        arguments:
+          patch: {file: patches/turn2_correct.patch}
+      - {tool: run_tests, arguments: {}}
+      - {say: "top_words now accepts case-insensitive stopwords."}
+  mock-weak:
+    - - tool: apply_patch
+        arguments:
+          patch: {file: patches/turn1_correct.patch}
+      - {say: "Added top_words."}
+    - - tool: apply_patch
+        arguments:
+          patch: {file: patches/turn2_drops_tiebreak.patch}
+      - {say: "Added the stopwords argument."}

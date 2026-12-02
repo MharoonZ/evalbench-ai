@@ -1,0 +1,15 @@
+diff --git a/textkit/stats.py b/textkit/stats.py
+--- a/textkit/stats.py
++++ b/textkit/stats.py
+@@ -18,3 +18,11 @@
+     for word in words(text):
+         counts[word] = counts.get(word, 0) + 1
+     return counts
++
++
++def top_words(text: str, n: int = 3) -> list[tuple[str, int]]:
++    """Return the ``n`` most frequent words as ``(word, count)``, ties broken alphabetically."""
++    if n < 1:
++        raise ValueError("n must be at least 1")
++    ranked = sorted(word_counts(text).items(), key=lambda item: (-item[1], item[0]))
++    return ranked[:n]

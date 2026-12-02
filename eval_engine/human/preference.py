@@ -119,10 +119,10 @@ def validate_annotation(
         for key, spec in known.items():
             if not spec.get("requires_rationale"):
                 continue
-            entry = criteria.get(key)
-            if entry is None:
+            rated = criteria.get(key)
+            if rated is None:
                 problems.append(f"criterion '{key}' must be rated")
-            elif entry.get("winner") != "na" and len(str(entry.get("rationale", "")).strip()) < MIN_RATIONALE_CHARS:
+            elif rated.get("winner") != "na" and len(str(rated.get("rationale", "")).strip()) < MIN_RATIONALE_CHARS:
                 problems.append(f"criterion '{key}' needs an evidence-based rationale (≥ {MIN_RATIONALE_CHARS} characters)")
     return problems
 

@@ -577,14 +577,14 @@ def eda_summary(dataset: TabularDataset, *, max_features: int = 100, top_k_corre
         values = corr[rows, cols]
         order = [i for i in np.argsort(-np.abs(np.nan_to_num(values))) if np.isfinite(values[i])][:top_k_correlations]
         top_correlations = [Correlation(feature_a=numeric[rows[i]], feature_b=numeric[cols[i]], pearson=float(values[i])) for i in order]
-    if dataset.y is not None and numeric and dataset.task_type != "clustering":
-        # For multi-class targets a Pearson correlation with the class code is meaningless, so the
-        # feature/target table is restricted to regression and binary classification.
-        if dataset.task_type == "regression" or len(dataset.class_names) == 2:
-            target = pd.Series(dataset.y.astype(float))
-            pairs = [(c, _f(X[c].corr(target))) for c in numeric]
-            ranked = sorted(((c, v) for c, v in pairs if v is not None), key=lambda p: -abs(p[1]))[:top_k_correlations]
-            target_correlations = [Correlation(feature_a=c, feature_b=dataset.target_name or "target", pearson=v) for c, v in ranked]
+    # For multi-class targets a Pearson correlation with the class code is meaningless, so the
+    # feature/target table is restricted to regression and binary classification.
+    linear_target = dataset.task_type == "regression" or (dataset.task_type == "classification" and len(dataset.class_names) == 2)
+    if dataset.y is not None and numeric and linear_target:
+        target = pd.Series(dataset.y.astype(float))
+        pairs = [(c, _f(X[c].corr(target))) for c in numeric]
+        ranked = sorted(((c, v) for c, v in pairs if v is not None), key=lambda p: -abs(p[1]))[:top_k_correlations]
+        target_correlations = [Correlation(feature_a=c, feature_b=dataset.target_name or "target", pearson=v) for c, v in ranked]
 
     total_cells = int(X.shape[0] * X.shape[1])
     return EDASummary(

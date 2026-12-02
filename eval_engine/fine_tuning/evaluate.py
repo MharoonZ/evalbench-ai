@@ -12,6 +12,7 @@ match additionally gets an exact McNemar test.
 
 from __future__ import annotations
 
+import contextlib
 import math
 import time
 from collections import defaultdict
@@ -20,7 +21,15 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from eval_engine.fine_tuning.data import ChatExample, ChatMessage, EncodedExample, collate, encode_completion, encode_prompt, tokenize_examples
+from eval_engine.fine_tuning.data import (
+    ChatExample,
+    ChatMessage,
+    EncodedExample,
+    collate,
+    encode_completion,
+    encode_prompt,
+    tokenize_examples,
+)
 from eval_engine.scorers.text import normalize_answer, token_f1
 from eval_engine.stats import BootstrapResult, bootstrap_ci, mcnemar_test, paired_bootstrap
 
@@ -88,7 +97,7 @@ class EvalComparison(BaseModel):
 def example_nll(model: Any, encoded: Sequence[EncodedExample], *, pad_token_id: int, batch_size: int = 32) -> list[tuple[float, int]]:
     """Per example: (summed negative log-likelihood over supervised tokens, number of supervised tokens)."""
     import torch
-    import torch.nn.functional as F  # noqa: N812
+    import torch.nn.functional as F
 
     device = next(model.parameters()).device
     out: list[tuple[float, int]] = []
@@ -119,13 +128,13 @@ def stop_token_ids(tokenizer: Any) -> list[int]:
     stops = set()
     if tokenizer.eos_token_id is not None:
         stops.add(int(tokenizer.eos_token_id))
-    try:
+    special = set(getattr(tokenizer, "all_special_ids", []) or [])
+    # unk / pad / bos can show up in the probe (e.g. an out-of-vocabulary probe word) but never end a turn
+    special -= {getattr(tokenizer, f"{name}_token_id", None) for name in ("unk", "pad", "bos")}
+    with contextlib.suppress(Exception):  # a template that cannot render the probe contributes no extra stop token
         _, completion_ids, ok = encode_completion(tokenizer, [ChatMessage(role="user", content="x")], "y")
-        special = set(getattr(tokenizer, "all_special_ids", []) or [])
         if ok:
             stops.update(t for t in completion_ids if t in special)
-    except Exception:  # a template that cannot render the probe simply contributes no extra stop token
-        pass
     return sorted(stops)
 
 
@@ -247,7 +256,9 @@ def compare_metric(
     cmp = paired_bootstrap([p[0] for p in pairs], [p[1] for p in pairs], confidence=confidence, n_resamples=n_resamples, seed=seed)
     out.base, out.tuned, out.delta = cmp.mean_a, cmp.mean_b, cmp.mean_delta
     out.ci_low, out.ci_high, out.p_value = cmp.ci_low, cmp.ci_high, cmp.p_value
-    out.wins_tuned, out.wins_base, out.ties = cmp.wins_b, cmp.wins_a, cmp.ties
+    # a "win" means the better value, so for lower-is-better metrics the direction is flipped
+    out.wins_tuned, out.wins_base = (cmp.wins_b, cmp.wins_a) if higher_is_better else (cmp.wins_a, cmp.wins_b)
+    out.ties = cmp.ties
     if cmp.ci_low is not None and cmp.ci_high is not None and len(pairs) >= 2:
         good_low, good_high = (cmp.ci_low, cmp.ci_high) if higher_is_better else (-cmp.ci_high, -cmp.ci_low)
         out.improved = True if good_low > 0 else (False if good_high < 0 else None)

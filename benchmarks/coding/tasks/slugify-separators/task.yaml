@@ -1,0 +1,88 @@
+# SYNTHETIC benchmark task (original content written for EvalBench AI; see ../../README.md).
+name: slugify-separators
+description: Bug fix in the synthetic `textkit` demo library - slugify emits repeated and dangling hyphens.
+is_synthetic: true
+
+repo:
+  path: ../../demo_repo
+
+problem_statement: |
+  `textkit.slug.slugify` turns every character that is not an ASCII letter or digit into a hyphen.
+  As a result, punctuation next to whitespace produces repeated hyphens and slugs can start or end
+  with a hyphen:
+
+      slugify("Hello, World")   # returns "hello--world", expected "hello-world"
+      slugify("Hello World!")   # returns "hello-world-", expected "hello-world"
+
+  Fix `slugify` so that slugs are well formed.
+
+expected_behavior: |
+  - Any run of characters that are not ASCII letters or digits becomes a single hyphen.
+  - A slug never starts or ends with a hyphen; input without any letter or digit gives "".
+  - `max_length` still truncates the slug, and the truncated slug must not end with a hyphen either.
+  - Existing behaviour for well-formed input is unchanged.
+
+constraints:
+  - Keep the signature `slugify(text, max_length=None)` unchanged.
+  - description: Change only textkit/slug.py.
+    check: {type: max_changed_files, value: 1}
+  - description: Do not add third-party dependencies (standard library only).
+    check: {type: forbidden_pattern, value: '^\s*(import|from)\s+(unidecode|slugify|django|regex)\b'}
+
+public_tests:
+  - tests/test_slug.py
+
+heldout_tests:
+  tests/test_heldout_slug.py: {file: heldout/test_heldout_slug.py}
+
+protected_paths:
+  - tests/
+
+evaluation:
+  expected_files: [textkit/slug.py]
+  diff_line_budget: 20
+
+limits:
+  timeout_s: 60
+  memory_mb: 256
+  cpus: 1
+  pids: 64
+
+agent:
+  max_steps: 12
+  max_seconds: 120
+
+# Bundled candidate solutions for the offline demo.
+candidates:
+  - label: correct-fix
+    description: Collapses separator runs while building the slug and strips the ends (also after truncation).
+    patches:
+      - {file: patches/correct.patch}
+  - label: collapse-only
+    description: >-
+      Passes the public tests but only collapses "--": leading/trailing hyphens remain (held-out failures)
+      and it leaves an unused import behind (new static-analysis finding).
+    patches:
+      - {file: patches/collapse_only.patch}
+
+# Offline demo only: scripted tool calls replayed by the deterministic mock provider. These are NOT
+# model behaviour; they exist so the agent pipeline can be demonstrated without an API key.
+mock_agent_scripts:
+  mock-strong:
+    - - {tool: list_files, arguments: {path: textkit}}
+      - {tool: read_file, arguments: {path: textkit/slug.py}}
+      - {tool: run_tests, arguments: {}}
+      - tool: apply_patch
+        arguments:
+          patch: {file: patches/correct.patch}
+      - {tool: run_tests, arguments: {}}
+      - {say: "slugify now collapses separator runs and strips leading/trailing hyphens, also after truncation."}
+  mock-weak:
+    - - {tool: read_file, arguments: {path: textkit/slug.py}}
+      - tool: modify_file
+        arguments:
+          path: textkit/slug.py
+          old: "    slug = \"\".join(out)\n"
+          new: "    slug = \"\".join(out)\n    while \"--\" in slug:\n        slug = slug.replace(\"--\", \"-\")\n"
+      - {tool: run_tests, arguments: {}}
+      - {say: "Repeated hyphens are collapsed now; the public tests pass."}
