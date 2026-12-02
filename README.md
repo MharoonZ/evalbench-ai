@@ -233,6 +233,7 @@ model endpoint and its rate limits. Tuning notes: [docs/performance.md](docs/per
 * The dashboard has no standalone task editor or delete actions for runs, datasets and projects (the API
   has them).
 * The API image is large (about 4.5 GB) because it bundles CPU PyTorch and the training libraries.
+* Several dashboard lab forms (listed in `IMPLEMENTATION_STATUS.md`) are built but were not exercised end to end.
 
 ## Documentation
 

@@ -105,3 +105,19 @@ export async function actAs(page: Page, email: string | null, expectedName: stri
   else await page.getByRole("menuitemradio", { name: /Default \(local admin\)/ }).click();
   await expect(page.getByTestId("current-user-name")).toHaveText(expectedName);
 }
+
+/** The seeded demo project ("Offline Demo", scripts/seed_demo.py) — read-only use in the lab specs. */
+export async function demoProjectId(request: APIRequestContext): Promise<string | null> {
+  const projects = await json<{ items: { id: string; name: string }[] }>(await request.get(`${API}/projects?limit=500`));
+  return projects.items.find((p) => p.name === (process.env.E2E_DEMO_PROJECT ?? "Offline Demo"))?.id ?? null;
+}
+
+/** Point the dashboard at an arbitrary project before the app boots. */
+export async function pointAtProject(page: Page, projectId: string): Promise<void> {
+  await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), ["evalbench.settings.v1", JSON.stringify({ apiUrl: API_ORIGIN, apiKey: "", actingUser: "", projectId })] as const);
+}
+
+/** Wait until the job banner of a lab detail page reports the given terminal status. */
+export async function expectJobStatus(page: Page, status: string, timeout = 120_000): Promise<void> {
+  await expect(page.getByTestId("job-banner")).toHaveAttribute("data-job-status", status, { timeout });
+}

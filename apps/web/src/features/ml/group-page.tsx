@@ -25,7 +25,7 @@ const mono = (v: React.ReactNode) => <span className="font-mono whitespace-nowra
 function Ranking({ c }: { c: NonNullable<MlComparison["comparison"]> }) {
   const rows = [...c.rows].sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9));
   const others = c.metric_names.filter((m) => m !== c.primary_metric);
-  const best = (metric: string, key: string) => (c.best[metric] === key ? <span className="ml-1 text-2xs font-sans font-medium text-success" title={`Best ${metric}`}>★ best</span> : null);
+  const best = (metric: string, key: string) => (c.best[metric] === key ? <span className="font-sans text-2xs font-medium whitespace-nowrap text-success" title={`Best ${metric}`}>★ best</span> : null);
   return (
     <Section title="Ranked metric table" testId="ml-ranking" description={`Test-set metrics, ranked by the primary metric ${c.primary_metric} (${c.higher_is_better[c.primary_metric] === false ? "lower" : "higher"} is better). Brackets: 95% bootstrap CI. “★ best” marks the best value per metric — overlapping intervals mean the ranking is not reliable on its own; see the paired tests below.`}>
       <MiniTable
@@ -40,13 +40,13 @@ function Ranking({ c }: { c: NonNullable<MlComparison["comparison"]> }) {
               <Link href={`/ml/experiments/${r.key}`} className="font-mono font-medium hover:underline">{r.algorithm}</Link>
               <p className="max-w-56 truncate font-mono text-2xs text-subtle-foreground" title={JSON.stringify(r.params)}>{JSON.stringify(r.params)}</p>
             </div>,
-            <span key="p" className="whitespace-nowrap">
+            <span key="p" className="flex flex-col items-end whitespace-nowrap">
               <MetricValue align="right" value={r.metrics[c.primary_metric]} ciLow={ci?.[0]} ciHigh={ci?.[1]} reason="Not computed for this model." />
               {best(c.primary_metric, r.key)}
             </span>,
             r.cv_mean?.[c.primary_metric] !== undefined ? mono(`${f3(r.cv_mean[c.primary_metric])} ± ${f3(r.cv_std?.[c.primary_metric])}`) : <span key="cv" className="text-subtle-foreground">n/a</span>,
             ...others.map((m) => (
-              <span key={m} className="whitespace-nowrap">
+              <span key={m} className="flex flex-col items-end whitespace-nowrap">
                 <MetricValue align="right" value={r.metrics[m]} reason="Not computed for this model." />
                 {best(m, r.key)}
               </span>

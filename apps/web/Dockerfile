@@ -13,7 +13,10 @@ ARG NODE_VERSION=22
 FROM node:${NODE_VERSION}-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+# Optional: behind a TLS-inspecting proxy pass its CA bundle: docker build --secret id=extra_ca,src=ca.crt
+RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=extra_ca,required=false \
+    if [ -s /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi; \
+    npm ci --no-audit --no-fund
 
 # ---- build -------------------------------------------------------------------------------------
 FROM node:${NODE_VERSION}-alpine AS build

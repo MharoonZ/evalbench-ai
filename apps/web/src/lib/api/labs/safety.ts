@@ -180,7 +180,7 @@ export const useSafetyEvaluations = (projectId: string, params: { status?: strin
     refetchInterval: (q) => (q.state.data?.items.some((r) => isActiveStatus(r.status)) ? 2000 : false),
   });
 export const useSafetyEvaluation = (id: string) => useJobPolling<SafetyEvaluation>(["safety", "detail", id], `/safety/evaluations/${id}`, { enabled: !!id });
-export const useSafetyFindings = (id: string, params: { category?: string; outcome?: string; severity?: string; is_control?: string; limit: number; offset: number }, enabled = true) =>
-  useApiQuery<Page<SafetyFinding>>(["safety", "findings", id, params], `/safety/evaluations/${id}/findings`, params, { enabled: enabled && !!id, placeholderData: keepPreviousData });
+export const useSafetyFindings = (id: string, params: { category?: string; outcome?: string; severity?: string; is_control?: string; limit: number; offset: number }, live = false) =>
+  useApiQuery<Page<SafetyFinding>>(["safety", "findings", id, params, live], `/safety/evaluations/${id}/findings`, params, { enabled: !!id, placeholderData: keepPreviousData, refetchInterval: live ? 2000 : false });
 export const useSafetyComparison = (baseline: string, candidate: string) =>
   useApiQuery<SafetyComparison>(["safety", "compare", baseline, candidate], "/safety/evaluations/compare", { baseline_id: baseline, candidate_id: candidate }, { enabled: !!baseline && !!candidate && baseline !== candidate, retry: false });

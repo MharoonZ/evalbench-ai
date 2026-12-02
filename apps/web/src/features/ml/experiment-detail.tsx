@@ -181,10 +181,10 @@ function Clustering({ r }: { r: Partial<MlResults> }) {
         {scan.length ? (
           <>
             <ChartCard title="Cluster scan · silhouette" description="Refit for each number of clusters; higher is better." table={{ columns: ["k", "Silhouette", "Davies–Bouldin", "Inertia"], rows: scan.map((s) => [s.n_clusters, s.silhouette, s.davies_bouldin, s.inertia]) }}>
-              <XYLineChart ariaLabel="Silhouette by number of clusters" data={scan.map((s) => ({ k: s.n_clusters, v: s.silhouette }))} xKey="k" series={[{ key: "v", label: "Silhouette", color: seriesColor(0) }]} format={f3} xLabel="Number of clusters" yLabel="Silhouette" dots markers={c ? [{ x: c.n_clusters, label: "fitted" }] : undefined} />
+              <XYLineChart ariaLabel="Silhouette by number of clusters" data={scan.map((s) => ({ k: s.n_clusters, v: s.silhouette }))} xKey="k" series={[{ key: "v", label: "Silhouette", color: seriesColor(0) }]} format={f3} xLabel="Number of clusters" xTicks={scan.map((x) => x.n_clusters)} yLabel="Silhouette" dots markers={c ? [{ x: c.n_clusters, label: "fitted" }] : undefined} />
             </ChartCard>
             <ChartCard title="Cluster scan · Davies–Bouldin" description="Lower is better." table={{ columns: ["k", "Davies–Bouldin"], rows: scan.map((s) => [s.n_clusters, s.davies_bouldin]) }}>
-              <XYLineChart ariaLabel="Davies-Bouldin by number of clusters" data={scan.map((s) => ({ k: s.n_clusters, v: s.davies_bouldin }))} xKey="k" series={[{ key: "v", label: "Davies–Bouldin", color: seriesColor(1) }]} format={f3} xLabel="Number of clusters" yLabel="Davies–Bouldin index" dots markers={c ? [{ x: c.n_clusters, label: "fitted" }] : undefined} />
+              <XYLineChart ariaLabel="Davies-Bouldin by number of clusters" data={scan.map((s) => ({ k: s.n_clusters, v: s.davies_bouldin }))} xKey="k" series={[{ key: "v", label: "Davies–Bouldin", color: seriesColor(1) }]} format={f3} xLabel="Number of clusters" xTicks={scan.map((x) => x.n_clusters)} yLabel="Davies–Bouldin index" dots markers={c ? [{ x: c.n_clusters, label: "fitted" }] : undefined} />
             </ChartCard>
           </>
         ) : (

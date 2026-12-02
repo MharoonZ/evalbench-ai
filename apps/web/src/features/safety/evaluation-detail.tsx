@@ -117,7 +117,7 @@ function Findings({ evaluation }: { evaluation: SafetyEvaluation }) {
   const [offset, setOffset] = React.useState(0);
   const [open, setOpen] = React.useState<SafetyFinding | null>(null);
   const filters = { category: category || undefined, outcome: outcome || undefined, severity: severity || undefined, is_control: control || undefined };
-  const q = useSafetyFindings(evaluation.id, { ...filters, limit: PAGE, offset });
+  const q = useSafetyFindings(evaluation.id, { ...filters, limit: PAGE, offset }, isActiveStatus(evaluation.status));
   const set = (fn: (v: string) => void) => (e: React.ChangeEvent<HTMLSelectElement>) => {
     fn(e.target.value);
     setOffset(0);
@@ -246,7 +246,7 @@ function Summary({ evaluation, s }: { evaluation: SafetyEvaluation; s: Partial<S
                   </Badge>
                 ) : null}
               </div>,
-              <div key="b" className="w-40 pt-0.5 xl:w-64">
+              <div key="b" className="w-32 pt-0.5">
                 <RateBar rate={c.pass_rate} lo={c.ci_low} hi={c.ci_high} label={categoryTitle(meta.data, c.category)} />
               </div>,
               <MetricValue key="r" align="right" value={c.pass_rate} format="percent" reason="No test in this category could be scored." />,

@@ -84,6 +84,12 @@ function EventRow({ event, t0, maxDuration, open, onToggle }: { event: TraceEven
         ) : null}
         {open && expandable ? (
           <div id={panelId} className="space-y-2 border-t border-border px-2.5 py-2">
+            {event.timestamp ? (
+              <p className="font-mono text-2xs text-subtle-foreground">
+                started <time dateTime={event.timestamp}>{event.timestamp}</time>
+                {event.duration_ms !== null && event.duration_ms !== undefined ? ` · took ${formatMs(event.duration_ms)}` : ""}
+              </p>
+            ) : null}
             {event.error ? (
               <p role="alert" className="rounded-md bg-danger-soft px-2.5 py-1.5 font-mono text-xs break-words whitespace-pre-wrap text-danger">
                 {event.error}

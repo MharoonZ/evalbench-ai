@@ -109,7 +109,6 @@ export const qk = {
   providers: ["meta", "providers"] as const,
   scorers: ["meta", "scorers"] as const,
   system: ["meta", "system"] as const,
-  openapi: ["meta", "openapi"] as const,
   audit: (params: object) => ["audit-logs", params] as const,
   overview: (projectId: string) => ["overview", projectId] as const,
   reports: (projectId: string) => ["reports", projectId] as const,
@@ -145,13 +144,6 @@ export const useProviders = () => useApiQuery<ProvidersMeta>(qk.providers, "/met
 export const useScorers = () => useApiQuery<ScorerInfo[]>(qk.scorers, "/meta/scorers", undefined, { staleTime: 300_000 });
 export const useSystemInfo = () => useApiQuery<SystemInfo>(qk.system, "/meta/system");
 export const useHealth = () => useApiQuery<Record<string, unknown>>(qk.health, "/health", undefined, { refetchInterval: 15_000, retry: false, staleTime: 0 });
-
-export interface OpenApiDoc {
-  info?: { title?: string; version?: string };
-  paths: Record<string, Record<string, { summary?: string; description?: string; tags?: string[] }>>;
-}
-/** The live OpenAPI document — used by lab placeholders to probe which endpoints exist. */
-export const useOpenApi = () => useApiQuery<OpenApiDoc>(qk.openapi, "/openapi.json", undefined, { staleTime: 60_000 });
 
 export const useAuditLogs = (params: { limit: number; offset: number; entity_type?: string }, enabled = true) =>
   useApiQuery<Page<AuditLog>>(qk.audit(params), "/audit-logs", params, { placeholderData: keepPreviousData, enabled });

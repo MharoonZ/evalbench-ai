@@ -71,12 +71,21 @@ npm run e2e                          # starts `npm run start:standalone` itself,
 | `E2E_API_URL` | `http://127.0.0.1:8000` | API origin |
 | `PW_CHROMIUM` | `/opt/pw-browsers/chromium` if present | Chromium binary. `@playwright/test` is pinned to 1.63.0; without a matching preinstalled browser run `npx playwright install chromium` |
 
-Covered: shell (sidebar order, theme persistence, API-down state, lab placeholders, settings), model form
+Covered: shell (sidebar order, theme persistence, API-down state, connected lab routes, settings), model form
 (live capability detection → create → test connection → archive), dataset import (invalid + valid file),
 dataset editor (409 "no changes", new version, diff, export download), evaluation wizard → run completion →
 sample inspection with trace, live SSE progress + cancel + resume, report export downloads (incl. the
 optional-PDF explanation), model comparison, and blind human review as two acting users with agreement
 statistics, revision, adjudication and preference export.
+
+`05-labs.spec.ts` covers the six laboratories. Its "seeded" tests read the results of the demo project
+(`Offline Demo`, created by `scripts/seed_demo.py`; override with `E2E_DEMO_PROJECT`) without modifying it and are
+skipped when that project does not exist: safety evaluation + finding detail + comparison, ML group comparison /
+diagnostics / MLP history / clustering, inference benchmark + sweep + precision, RAG experiment + retrieval view +
+sweep, fine-tuning runs (and the 503 explanation for QLoRA on hosts without CUDA), coding comparison with diffs and
+the agent trace. Its "creates" tests start a small job through the UI in `E2E Sandbox` and wait for completion:
+a safety evaluation, an ML experiment group, a mock inference benchmark and a RAG experiment (after loading the
+demo corpus through the UI).
 
 ## Structure
 
@@ -86,8 +95,9 @@ src/
     layout.tsx providers.tsx globals.css      shell, QueryClient/Tooltip/Confirm/Toaster providers, design tokens
     page.tsx                                  Overview
     models/ datasets/ runs/ compare/ reviews/ reports/ settings/
-    coding/ rag/ inference/ ml/ finetuning/ safety/     laboratory placeholders (to be replaced)
-  features/<area>/          page implementations (overview, models, datasets, runs, compare, reviews, reports, settings, labs)
+    coding/ rag/ inference/ ml/ finetuning/ safety/     laboratories: list, /new, detail and comparison routes (table below)
+  features/<area>/          page implementations (overview, models, datasets, runs, compare, reviews, reports, settings,
+                            coding, rag, inference, ml, finetuning, safety; labs/common.tsx = blocks shared by the six labs)
   components/
     ui/                     shadcn-style primitives: button, input/select/textarea, form (Field, FormSection), dialog,
                             dropdown-menu, tabs, tooltip, badge, card, table, skeleton, progress, alert, checkbox/switch
@@ -95,7 +105,8 @@ src/
     charts/                 Recharts wrappers
     shell/                  sidebar, top bar, project switcher, user menu, theme toggle, connection status
   lib/
-    api/                    client.ts, config.ts, hooks.ts, types.ts, download.ts, sse.ts, use-run-progress.ts, use-job-polling.ts
+    api/                    client.ts, config.ts, hooks.ts, types.ts, download.ts, sse.ts, use-run-progress.ts, use-job-polling.ts,
+                            labs/{coding,rag,inference,ml,finetuning,safety}.ts (types + hooks of one laboratory each)
     format.ts form.ts diff.ts theme.ts project.tsx nav.ts toast.ts use-*.ts
 e2e/                        Playwright specs + helpers
 scripts/                    start-standalone.mjs, screenshots.mjs
@@ -181,13 +192,37 @@ Design tokens are CSS variables in `app/globals.css` (`:root` and `.dark`), expo
 `@theme inline` (`bg-surface`, `text-muted-foreground`, `border-border`, `text-danger`, …). The theme
 (light / dark / system) is applied before first paint by an inline script (`lib/theme.ts`).
 
+## Laboratories
+
+Six laboratories are connected to their API routers (`apps/api/evalbench_api/routers/<lab>.py`). Each has a list,
+a create flow and deep-linkable detail / comparison routes; tabs and selected items live in the query string.
+
+| Lab | Routes | What the pages show |
+|---|---|---|
+| Coding Agents | `/coding` (`?tab=tasks\|evaluations`), `/coding/tasks/[id]`, `/coding/comparisons/[id]`, `/coding/attempts/[id]` | sandbox status and isolation controls; tasks with statement, constraints, snapshots; start an evaluation (bundled / pasted patches, agent models) or import external results (flagged *Imported · unverified*); side-by-side comparison: ranking with tie tolerance, score table with reasons, per-test matrices, regressions, static analysis, diffs; attempt detail with turns, suites, violations, logs and the agent trace; hand-off to blind human review |
+| RAG Laboratory | `/rag` (`?tab=experiments\|collections\|playground`), `/rag/new`, `/rag/collections/[name]` (`?tab=documents\|chunks\|indexes`), `/rag/experiments/[id]` (`?question=`), `/rag/sweeps/[id]` (`?metric=`) | collections, upload, demo corpus, document / chunk browser with provenance, index builds; experiment / sweep form driven by `GET /rag/options`; retrieval + generation metrics with CIs and n, failure-stage breakdown, per-question retrieval visualisation; sweep chart, paired statistics vs baseline, best per metric; ad-hoc query playground |
+| Inference Benchmarks | `/inference`, `/inference/new` (`?kind=benchmark\|sweep\|precision`), `/inference/benchmarks/[id]`, `/inference/sweeps/[id]` | capabilities (mock target, GPU reason, limits); benchmark / sweep / precision forms; live progress + cancel; KPI tiles with token-count source and unavailable reasons, histograms, latency over time, queue depth, server queue / GPU sections, request sample + full-table download; sweep charts and table; precision variants and untested paths |
+| ML Laboratory | `/ml` (`?tab=groups\|datasets\|algorithms`), `/ml/new`, `/ml/groups/[id]`, `/ml/experiments/[id]` (`?tab=`) | dataset catalogue with EDA and CSV upload, algorithm catalogue, experiment-group form (split, CV, params, grid / random search); metrics per split with bootstrap CIs, confusion matrix, ROC / PR, calibration + ECE, learning curve, residuals, error slices, importances, CV folds, search candidates, MLP history, model download, clustering view; group ranking and pairwise paired tests |
+| Fine-Tuning | `/finetuning`, `/finetuning/new`, `/finetuning/runs/[id]` | method capabilities with reasons, form from `GET /finetuning/default-config` (only edited fields are sent as overrides), live loss / learning-rate charts, parameters, memory, mixed precision, checkpoints, data report, paired base-vs-tuned evaluation, sample predictions, DPO metrics, `executed_on` and the tiny-demo disclaimer |
+| AI Safety | `/safety` (`?tab=evaluations\|suites`), `/safety/new`, `/safety/evaluations/[id]`, `/safety/compare?baseline=&candidate=` | suite browser, evaluation form, pass rates with CIs and counts, controls reported separately, severity breakdown, over- / under-refusal, bias screening with its caveat, top failures, filterable findings with prompt / output / evidence / mock tool calls, JSONL / CSV export, paired comparison |
+
+Shared lab building blocks: `features/labs/common.tsx` (`Section`, `MiniTable`, `JobBanner` with progress and a
+self-explaining cancel button, `MutationError` — shows a 503 "unavailable" verbatim —, `NotesList`, `NaReason`,
+`ManifestSection`, `useQueryParam`) and `components/charts/lab-charts.tsx` (`XYLineChart` for numeric x-axes,
+`HistogramChart`, `ScatterPlot`, `Heatmap`; same rules as the other chart wrappers).
+
+Honesty specifics: mock targets / mock agents / synthetic suites and tiny-demo models are badged from the API's
+flags; `null` renders as `n/a` with the API's reason (GPU metrics on CPU hosts, TTFT without streaming, cost
+without pricing); imported coding results are flagged as unverified; judge metrics carry the model-based-estimate
+badge; token estimates carry `EstimatedBadge`; unavailable options (reranker, embedder, QLoRA, cuda) stay
+selectable and the server's explanation is shown.
+
 ## Adding a lab page
 
-The six laboratory routes (`/coding`, `/rag`, `/inference`, `/ml`, `/finetuning`, `/safety`) currently render
-`LabPlaceholder`, which probes the live OpenAPI document and never shows numbers. To connect one:
+To add another page to a laboratory (or a seventh laboratory):
 
-1. **Types** — add the response shapes to `src/lib/api/types.ts`.
-2. **Hooks** — add keys to `qk` and hooks to `src/lib/api/hooks.ts`:
+1. **Types** — add the response shapes to `src/lib/api/labs/<lab>.ts` (core resources live in `src/lib/api/types.ts`).
+2. **Hooks** — export them from the same `labs/<lab>.ts` module; keys start with the lab name:
    ```ts
    export const useBenchmarks = (projectId: string, params: { status?: string; limit: number; offset: number }) =>
      useApiQuery<Page<Benchmark>>(["inference", "list", projectId, params], "/inference/benchmarks",

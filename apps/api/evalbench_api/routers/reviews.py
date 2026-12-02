@@ -199,6 +199,8 @@ class FromRunIn(BaseModel):
 
 class FromCodingIn(BaseModel):
     comparison_id: uuid.UUID
+    candidate_a: str | None = Field(None, description="Candidate label; required when the comparison has more than two candidates")
+    candidate_b: str | None = None
     batch: str | None = None
     required_reviews: int = Field(2, ge=1, le=10)
 
@@ -344,9 +346,21 @@ def reviews_from_run(body: FromRunIn, db: DB, user: Editor) -> Any:
 def review_from_coding(body: FromCodingIn, db: DB, user: Editor) -> Any:
     """Create a blind comparison of the two candidate solutions of a coding evaluation."""
     attempts = list(db.scalars(select(AgentAttempt).where(AgentAttempt.comparison_id == body.comparison_id).order_by(AgentAttempt.created_at)))
-    if len(attempts) < 2:
-        raise NotFound("coding comparison not found or it has fewer than two attempts")
-    a, b = attempts[0], attempts[1]
+    # one entry per candidate: its final turn (multi-turn tasks create one attempt per turn)
+    final: dict[str, AgentAttempt] = {}
+    for attempt in attempts:
+        if attempt.label not in final or attempt.turn >= final[attempt.label].turn:
+            final[attempt.label] = attempt
+    labels = list(final)
+    if body.candidate_a or body.candidate_b:
+        if not (body.candidate_a in final and body.candidate_b in final) or body.candidate_a == body.candidate_b:
+            raise Unprocessable(f"candidate_a and candidate_b must be two different labels of this comparison: {labels}")
+        labels = [body.candidate_a, body.candidate_b]
+    if len(labels) < 2:
+        raise NotFound("coding comparison not found or it has fewer than two candidates")
+    if len(labels) > 2:
+        raise Unprocessable(f"this comparison has {len(labels)} candidates; choose two with candidate_a and candidate_b: {labels}")
+    a, b = final[labels[0]], final[labels[1]]
     if any(x.status not in ("COMPLETED", "PARTIALLY_COMPLETED", "FAILED") for x in (a, b)):
         raise Conflict("the coding attempts have not finished yet")
     task = get_or_404(db, CodingTask, a.coding_task_id, "coding task")

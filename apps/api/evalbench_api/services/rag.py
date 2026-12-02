@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import importlib.util
 import logging
+import threading
 import time
 import uuid
 from collections.abc import Sequence
@@ -21,6 +22,7 @@ from urllib.parse import urlparse
 
 import numpy as np
 from sqlalchemy import delete, func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from eval_engine.core.cancel import CancellationToken
@@ -212,6 +214,16 @@ def index_status(db: Session, project_id: uuid.UUID, collection: str, config_has
     }
 
 
+_INDEX_LOCKS: dict[tuple[str, str, str], threading.Lock] = {}
+_INDEX_LOCKS_GUARD = threading.Lock()
+
+
+def _index_lock(project_id: uuid.UUID, collection: str, config_hash: str) -> threading.Lock:
+    key = (str(project_id), collection, config_hash)
+    with _INDEX_LOCKS_GUARD:
+        return _INDEX_LOCKS.setdefault(key, threading.Lock())
+
+
 def ensure_index(
     db: Session, project_id: uuid.UUID, collection: str, chunking: ChunkingConfig, embedder: Embedder
 ) -> dict[str, Any]:
@@ -231,31 +243,47 @@ def ensure_index(
         )
     )
     created = 0
-    for row in docs:
-        if row.id in indexed:
-            continue
-        chunks = chunk_document(document_to_engine(row), chunking, config_hash=config_hash)
-        if not chunks:
-            continue
-        matrix = embedder.embed([c.text for c in chunks])
-        validate_embedding_dim(matrix, EMBEDDING_DIM, model=embedder.name)
-        for chunk, vector in zip(chunks, matrix, strict=True):
-            db.add(
-                RagChunk(
-                    document_id=row.id,
-                    chunk_key=chunk.chunk_id,
-                    index_config_hash=config_hash,
-                    chunk_index=chunk.index,
-                    text=chunk.text,
-                    start_char=chunk.start_char,
-                    end_char=chunk.end_char,
-                    token_count=chunk.token_count,
-                    embedding_model=embedder.name,
-                    embedding=[float(x) for x in vector],
-                )
+    # Several experiments of a sweep can share one index configuration and start together. A process-wide
+    # lock serializes builders inside one process (inline mode); the per-document savepoint makes a
+    # concurrent builder in another worker process harmless: whoever loses the race on the unique
+    # (document, index, chunk) constraint simply skips that document.
+    with _index_lock(project_id, collection, config_hash):
+        db.expire_all()
+        indexed = set(
+            db.scalars(
+                select(RagChunk.document_id).where(RagChunk.document_id.in_([d.id for d in docs]), RagChunk.index_config_hash == config_hash).distinct()
             )
-        created += len(chunks)
-        db.flush()
+        )
+        for row in docs:
+            if row.id in indexed:
+                continue
+            chunks = chunk_document(document_to_engine(row), chunking, config_hash=config_hash)
+            if not chunks:
+                continue
+            matrix = embedder.embed([c.text for c in chunks])
+            validate_embedding_dim(matrix, EMBEDDING_DIM, model=embedder.name)
+            try:
+                with db.begin_nested():
+                    for chunk, vector in zip(chunks, matrix, strict=True):
+                        db.add(
+                            RagChunk(
+                                document_id=row.id,
+                                chunk_key=chunk.chunk_id,
+                                index_config_hash=config_hash,
+                                chunk_index=chunk.index,
+                                text=chunk.text,
+                                start_char=chunk.start_char,
+                                end_char=chunk.end_char,
+                                token_count=chunk.token_count,
+                                embedding_model=embedder.name,
+                                embedding=[float(x) for x in vector],
+                            )
+                        )
+                    db.flush()
+                created += len(chunks)
+            except IntegrityError:
+                continue  # indexed concurrently by another worker
+        db.commit()  # publish the index before releasing the lock
     status = index_status(db, project_id, collection, config_hash)
     return {**status, "n_chunks_created": created, "embedding_dimension": embedder.dimension, "embedding_note": embedder.note, "is_neural": embedder.is_neural}
 
@@ -431,7 +459,8 @@ def _fail(job_id: uuid.UUID, message: str) -> None:
     with session_scope() as db:
         row = db.get(RagExperiment, job_id)
         if row is not None:
-            row.status, row.error, row.finished_at = "FAILED", redact(message)[:4000], utcnow()
+            # first line only: database errors append the full statement and its parameters
+            row.status, row.error, row.finished_at = "FAILED", redact(message.splitlines()[0] if message else "")[:600], utcnow()
 
 
 def _begin(job_id: uuid.UUID, kind: str) -> dict[str, Any] | None:

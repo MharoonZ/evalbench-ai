@@ -8,7 +8,7 @@ CPU only (**no GPU**), no access to paid model APIs.
 
 | # | Criterion | Status | Evidence |
 |---|-----------|--------|----------|
-| 1 | Application starts with documented commands | Met | `docker compose up` (API, worker, PostgreSQL, Redis, sandbox-runner, mock-llm) brought up and seeded; `scripts/dev_api.sh` used throughout. The `web` container image could not be built in this environment (see Known gaps); the dashboard was run with `npm run build` + start instead. |
+| 1 | Application starts with documented commands | Met | `docker compose up` (API, worker, PostgreSQL, Redis, sandbox-runner, mock-llm) brought up and seeded; `scripts/dev_api.sh` used throughout. The `web` image was built and smoke-tested on its own (see Known gaps). |
 | 2 | Offline demo without API keys or GPU | Met | `scripts/seed_demo.py` completed every section in both the single-process and the Compose deployment |
 | 3 | Create and version a dataset | Met | `tests/integration/test_core_api.py`, e2e dataset tests |
 | 4 | Compare two model configurations | Met | `test_two_model_comparison_end_to_end`, `/compare` page |
@@ -41,7 +41,27 @@ Breakdown of the suite by area (counts from the agents' and my own runs; they su
 together with the cross-area files): core engine 126 unit; core API 23 + runs/reviews 5 + worker 1;
 coding and sandbox 348; RAG 124; inference 108; classical ML 95; fine-tuning 98; safety 179.
 
-Web dashboard results are recorded in the Web section below.
+### Web dashboard (`apps/web`)
+
+| Command | Result |
+|---------|--------|
+| `npm run lint` | 0 errors, 0 warnings |
+| `npx tsc --noEmit` | clean |
+| `npm run build` | compiled |
+| `npm test` (Vitest) | 11 passed |
+| `npm run e2e` (Playwright, against the live seeded API) | **25 passed** |
+| `docker build apps/web` + `curl /` | built (340 MB), HTTP 200 |
+
+The end-to-end tests cover dataset import and editing, the evaluation wizard, live run progress with
+cancel and resume, sample inspection with trace, model comparison, blind review as two users with
+agreement, adjudication and export, report downloads, and every laboratory (seeded detail views, plus
+creating a job through the UI for Safety, ML, Inference and RAG).
+
+Dashboard forms that were built and type-checked but **not exercised** by a test or by hand: starting a
+coding evaluation, importing coding results, send-to-review; inference sweep and precision creation; RAG
+sweep creation, document upload and index build; ML CSV upload; starting a fine-tuning run; and the
+cancel / delete / retry buttons of the labs. The corresponding API endpoints are covered by the backend
+tests.
 
 ### Bugs found by the tests and fixed
 
@@ -50,6 +70,8 @@ Web dashboard results are recorded in the Web section below.
 * An engine-level validation error surfaced as HTTP 500 and could echo the rejected value.
 * `GET /reviews/export` was shadowed by `GET /reviews/{id}`.
 * The CORS configuration hid the export count headers from the browser.
+* Sweep points sharing a RAG index built it concurrently and one failed on a unique constraint.
+* Coding reviews paired turn 1 and turn 2 of one candidate instead of two candidates' final turns.
 
 ## Offline demo output (Compose deployment, PostgreSQL + Celery + sandbox-runner service)
 
@@ -110,10 +132,10 @@ models. They show the workflows run; they are not measurements of any real model
 
 ## Known gaps and caveats
 
-* **Web container image not verified here.** `docker build apps/web` fails at `npm ci` inside the build
-  container in this environment (the sandbox's TLS-inspecting proxy is not trusted inside the build).
-  The API image needed, and has, an optional build secret for exactly this; the web Dockerfile was not
-  given the same treatment and remains unverified.
+* Image builds in this environment need the optional `extra_ca` build secret because of a TLS-inspecting
+  proxy; `docker compose up --build` without it was therefore not run here. The three images were built
+  with the secret, and the Compose stack was started from those images (`--no-build`) without the `web`
+  service; the web image was built and smoke-tested separately (HTTP 200).
 * The API image is about 4.5 GB (CPU PyTorch plus training libraries).
 * The full test-suite takes about five minutes; a large share is real containers and real training.
 * LoRA on the tiny demo model lowers held-out loss (6.49 → 1.38) but does not reach exact-match

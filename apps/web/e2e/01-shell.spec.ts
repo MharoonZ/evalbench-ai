@@ -46,12 +46,27 @@ test("theme choice persists across reloads without a flash of the wrong theme", 
   await expect(page.locator("html")).not.toHaveClass(/dark/);
 });
 
-test("laboratory placeholders probe the API and show no fabricated numbers", async ({ page }) => {
+test("laboratory routes render connected pages, not placeholders", async ({ page }) => {
+  const labs: [string, string][] = [
+    ["/coding", "Coding Agents"],
+    ["/rag", "RAG Laboratory"],
+    ["/inference", "Inference Benchmarks"],
+    ["/ml", "ML Laboratory"],
+    ["/finetuning", "Fine-Tuning"],
+    ["/safety", "AI Safety"],
+  ];
+  for (const [href, title] of labs) {
+    await page.goto(href);
+    await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+    await expect(page.getByText("This section is being connected")).toHaveCount(0);
+    await expect(page.getByTestId("error-state")).toHaveCount(0);
+  }
+  // the RAG list is a real, API-backed table (rows or its empty state), with a working create link
   await page.goto("/rag");
-  await expect(page.getByRole("heading", { name: "RAG Laboratory" })).toBeVisible();
-  await expect(page.getByText("This section is being connected")).toBeVisible();
-  await expect(page.getByText(/Backend endpoints found|No endpoints deployed yet/)).toBeVisible();
-  await expect(page.locator(".recharts-wrapper")).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Experiments" })).toBeVisible();
+  await expect(page.getByRole("table").or(page.getByTestId("empty-state")).first()).toBeVisible();
+  await page.getByRole("link", { name: "New experiment" }).first().click();
+  await expect(page).toHaveURL(/\/rag\/new$/);
 });
 
 test("settings shows system facts reported by the API", async ({ page }) => {

@@ -1,0 +1,10 @@
+"use client";
+
+import { useParams } from "next/navigation";
+
+import { RagSweepPage } from "@/features/rag/sweep-page";
+
+export default function Page() {
+  const { id } = useParams<{ id: string }>();
+  return <RagSweepPage key={id} id={decodeURIComponent(id)} />;
+}

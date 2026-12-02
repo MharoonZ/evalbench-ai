@@ -80,11 +80,13 @@ export interface XYLineChartProps {
   markers?: { x: number; label: string }[];
   logX?: boolean;
   step?: boolean;
+  /** Explicit x ticks (e.g. the swept values) instead of evenly spaced ones. */
+  xTicks?: number[];
   ariaLabel: string;
 }
 
 /** Lines over a numeric x-axis (training curves, ROC/PR curves, metric vs swept parameter). */
-export function XYLineChart({ data, xKey, series, format, xFormat, xLabel, yLabel, domain, xDomain, height = 240, dots, connectNulls, diagonal, markers, logX, step, ariaLabel }: XYLineChartProps) {
+export function XYLineChart({ data, xKey, series, format, xFormat, xLabel, yLabel, domain, xDomain, height = 240, dots, connectNulls, diagonal, markers, logX, step, xTicks, ariaLabel }: XYLineChartProps) {
   const xf = xFormat ?? ((v) => (v === null || v === undefined ? "n/a" : Number(v).toLocaleString("en-US", { maximumFractionDigits: 3 })));
   return (
     <AxisFrame xLabel={xLabel} yLabel={yLabel}>
@@ -92,7 +94,7 @@ export function XYLineChart({ data, xKey, series, format, xFormat, xLabel, yLabe
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 0 }} accessibilityLayer>
             <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
-            <XAxis dataKey={xKey} type="number" scale={logX ? "log" : "linear"} domain={xDomain ?? ["dataMin", "dataMax"]} tick={axisTick} tickLine={false} axisLine={{ stroke: "var(--chart-axis)" }} tickFormatter={(v: number) => xf(v)} height={24} allowDecimals />
+            <XAxis dataKey={xKey} type="number" scale={logX ? "log" : "linear"} domain={xDomain ?? ["dataMin", "dataMax"]} tick={axisTick} tickLine={false} axisLine={{ stroke: "var(--chart-axis)" }} tickFormatter={(v: number) => xf(v)} height={24} allowDecimals ticks={xTicks} />
             <YAxis tick={axisTick} tickLine={false} axisLine={false} width={52} domain={domain ?? ["auto", "auto"]} tickFormatter={(v: number) => format(v)} />
             <RTooltip
               cursor={{ stroke: "var(--chart-axis)", strokeWidth: 1 }}

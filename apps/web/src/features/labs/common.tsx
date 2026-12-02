@@ -173,7 +173,7 @@ export function JobBanner({
       </div>
       {error ? (
         <Alert tone="danger" title={`The ${noun} reported an error`}>
-          <span className="font-mono text-xs break-words whitespace-pre-wrap">{error}</span>
+          <span className="scrollbar-thin block max-h-40 overflow-auto font-mono text-xs break-words whitespace-pre-wrap" data-testid="job-error">{error}</span>
         </Alert>
       ) : null}
     </div>

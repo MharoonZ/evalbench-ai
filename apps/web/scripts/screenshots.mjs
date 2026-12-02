@@ -38,6 +38,24 @@ const batches = await get(`/reviews/batches?project_id=${pid}`);
 const responseBatch = batches.find((b) => !b.batch.includes("coding")) ?? batches[0];
 const codingBatch = batches.find((b) => b.batch.includes("coding"));
 
+
+// ---- laboratories: pick real seeded results (nothing is created here)
+const first = (list, pred = () => true) => list.find(pred) ?? null;
+const codingAttempts = (await get(`/coding/attempts?project_id=${pid}&limit=200`)).items;
+const agentAttempt = first(codingAttempts, (a) => a.mode === "agent" && a.status === "COMPLETED" && a.passed === false) ?? first(codingAttempts, (a) => a.mode === "agent");
+const ragExperiments = (await get(`/rag/experiments?project_id=${pid}&limit=100`)).items;
+const ragExperiment = first(ragExperiments, (e) => e.status === "COMPLETED" && e.config?.generator);
+const ragQuestion = ragExperiment ? first((await get(`/rag/experiments/${ragExperiment.id}/results?limit=100`)).items, (r) => r.failure_stage === "generation") : null;
+const benchmarks = (await get(`/inference/benchmarks?project_id=${pid}&limit=100`)).items;
+const benchmark = first(benchmarks, (b) => b.kind === "benchmark" && b.status === "COMPLETED");
+const sweepPoint = first(benchmarks, (b) => b.kind === "sweep_point" && b.group_id);
+const mlGroups = (await get(`/ml/groups?project_id=${pid}`)).items;
+const mlGroup = first(mlGroups, (g) => g.task_type === "classification" && g.n_experiments > 1) ?? first(mlGroups);
+const mlExperiment = mlGroup ? first((await get(`/ml/experiments?project_id=${pid}&group_id=${mlGroup.group_id}&limit=100`)).items, (e) => e.algorithm === "random_forest" && e.status === "COMPLETED") : null;
+const ftRuns = (await get(`/finetuning/runs?project_id=${pid}&limit=100`)).items;
+const ftRun = first(ftRuns, (r) => r.method === "lora" && r.status === "COMPLETED") ?? first(ftRuns, (r) => r.status === "COMPLETED");
+const safetyEvaluation = first((await get(`/safety/evaluations?project_id=${pid}&limit=100`)).items, (e) => e.status === "COMPLETED" && (e.summary?.n_fail ?? 0) > 0);
+
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ executablePath: existsSync(preinstalled) ? preinstalled : undefined, args: ["--no-sandbox"] });
 
@@ -94,12 +112,43 @@ await light.shot("models-form", "/models/new", async (p) => {
   await p.getByLabel(/^Seed/).fill("7");
   await p.getByTestId("server-issues").waitFor();
 });
+
+// ---- laboratories
+if (agentAttempt) {
+  await light.shot("coding-comparison", `/coding/comparisons/${agentAttempt.comparison_id}`, async (p) => {
+    await p.getByTestId("code-diff").first().waitFor();
+    await scrollToTop(p.getByTestId("ranking"));
+  });
+  await light.shot("coding-agent-trace", `/coding/attempts/${agentAttempt.id}`, async (p) => {
+    await p.locator('[data-testid="trace-viewer"] li[data-trace-type="tool_call"] button').first().click();
+    await scrollToTop(p.getByTestId("agent-trace"));
+  });
+}
+if (ragExperiment) {
+  await light.shot("rag-experiment", `/rag/experiments/${ragExperiment.id}`, (p) => p.getByTestId("retrieval-metrics").waitFor());
+  if (ragQuestion) await light.shot("rag-retrieval", `/rag/experiments/${ragExperiment.id}?question=${encodeURIComponent(ragQuestion.question_key)}`, (p) => p.getByTestId("retrieval-list").waitFor());
+}
+if (benchmark) await light.shot("inference-benchmark", `/inference/benchmarks/${benchmark.id}`, (p) => p.locator(".recharts-wrapper").first().waitFor());
+if (sweepPoint) await light.shot("inference-sweep", `/inference/sweeps/${sweepPoint.group_id}`, (p) => p.locator(".recharts-wrapper").first().waitFor());
+if (mlExperiment) {
+  await light.shot("ml-experiment", `/ml/experiments/${mlExperiment.id}?tab=diagnostics`, (p) => p.locator(".recharts-wrapper").first().waitFor());
+  await light.shot("ml-comparison", `/ml/groups/${mlGroup.group_id}`, async (p) => {
+    await p.getByTestId("ml-pairwise").waitFor();
+    await scrollToTop(p.getByTestId("ml-ranking"));
+  });
+}
+if (ftRun) await light.shot("finetuning-run", `/finetuning/runs/${ftRun.id}`, async (p) => {
+  await p.locator(".recharts-wrapper").first().waitFor();
+  await scrollToTop(p.getByTestId("ft-tiles"));
+});
+if (safetyEvaluation) await light.shot("safety-evaluation", `/safety/evaluations/${safetyEvaluation.id}`, (p) => p.getByTestId("category-table").waitFor());
 await light.close();
 
 const dark = await session("dark");
 await dark.shot("overview-dark", "/");
 await dark.shot("run-detail-dark", `/runs/${multi.id}`, (p) => scrollToTop(p.getByTestId("model-card")));
 await dark.shot("sample-inspection-dark", `/runs/${multi.id}/samples/${sample.id}`);
+if (benchmark) await dark.shot("inference-benchmark-dark", `/inference/benchmarks/${benchmark.id}`, (p) => p.locator(".recharts-wrapper").first().waitFor());
 await dark.close();
 
 await browser.close();
