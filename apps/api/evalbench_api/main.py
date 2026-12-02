@@ -48,7 +48,10 @@ def create_app() -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_methods=["*"],
         allow_headers=["*"],
-        expose_headers=["Content-Disposition", "X-Request-ID"],
+        expose_headers=[
+            "Content-Disposition", "X-Request-ID", "Idempotent-Replay", "X-Dataset-Fingerprint", "X-Content-SHA256",
+            "X-Records", "X-Excluded-No-Winner", "X-Excluded-Unresolved", "X-EvalBench-Is-Mock",
+        ],
     )
 
     @app.middleware("http")

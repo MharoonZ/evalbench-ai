@@ -178,6 +178,11 @@
   ::selection {
     background: color-mix(in srgb, var(--accent) 25%, transparent);
   }
+  /* Grid and flex items may shrink below their content width (wide tables / code scroll inside instead of
+     stretching the page). */
+  .grid > *, main .flex > * {
+    min-width: 0;
+  }
   button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary, label[for] {
     cursor: pointer;
   }

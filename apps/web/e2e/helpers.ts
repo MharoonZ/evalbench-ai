@@ -16,11 +16,11 @@ async function json<T>(res: Awaited<ReturnType<APIRequestContext["get"]>>): Prom
 
 export interface Sandbox {
   projectId: string;
-  models: Record<"mock-strong" | "mock-weak" | "mock-judge", string>;
+  models: Record<"mock-strong" | "mock-weak" | "mock-judge" | "mock-flaky", string>;
 }
 
 /**
- * Get-or-create the project the suite works in, with three mock model configurations.
+ * Get-or-create the project the suite works in, with four mock model configurations.
  * Keeping e2e data in its own project leaves demo projects untouched.
  */
 export async function ensureSandbox(request: APIRequestContext): Promise<Sandbox> {
@@ -31,7 +31,7 @@ export async function ensureSandbox(request: APIRequestContext): Promise<Sandbox
   }
   const existing = await json<{ items: { id: string; name: string }[] }>(await request.get(`${API}/models?project_id=${project.id}&limit=500`));
   const models = {} as Sandbox["models"];
-  for (const name of ["mock-strong", "mock-weak", "mock-judge"] as const) {
+  for (const name of ["mock-strong", "mock-weak", "mock-judge", "mock-flaky"] as const) {
     let m = existing.items.find((x) => x.name === name);
     if (!m) {
       m = await json<{ id: string; name: string }>(await request.post(`${API}/models`, { data: { project_id: project.id, name, provider: "mock", model_id: name, pricing: { input_per_mtok: 0.5, output_per_mtok: 1.5, currency: "USD" } } }));

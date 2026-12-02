@@ -42,7 +42,7 @@ test("dataset import: invalid file is explained and blocked, valid file is impor
   await page.getByLabel("Search samples").fill("Pellara");
   await expect(page.getByRole("table", { name: /Samples of/ }).getByRole("row")).toHaveCount(2);
   await page.getByLabel("Search samples").fill("");
-  await page.getByLabel("Category").selectOption("arithmetic");
+  await page.getByLabel("Category", { exact: true }).selectOption("arithmetic");
   await expect(page.getByRole("table", { name: /Samples of/ }).getByRole("row")).toHaveCount(4);
 });
 

@@ -416,14 +416,20 @@ def list_reviews(
 @router.get("/batches")
 def list_batches(db: DB, user: CurrentUser, project_id: uuid.UUID | None = None) -> Any:
     """Review batches with progress counters."""
-    stmt = select(HumanReview.batch, HumanReview.status, func.count()).group_by(HumanReview.batch, HumanReview.status)
+    stmt = select(HumanReview.batch, HumanReview.status, HumanReview.kind, HumanReview.data_origin, func.count()).group_by(
+        HumanReview.batch, HumanReview.status, HumanReview.kind, HumanReview.data_origin
+    )
     if project_id:
         stmt = stmt.where(HumanReview.project_id == project_id)
     out: dict[str, dict[str, Any]] = {}
-    for batch, status, n in db.execute(stmt).all():
-        entry = out.setdefault(batch, {"batch": batch, "total": 0, "open": 0, "needs_adjudication": 0, "resolved": 0, "invalid": 0})
+    for batch, status, kind, origin, n in db.execute(stmt).all():
+        entry = out.setdefault(batch, {"batch": batch, "total": 0, "open": 0, "needs_adjudication": 0, "resolved": 0, "invalid": 0, "kinds": [], "data_origins": []})
         entry[status] += n
         entry["total"] += n
+        if kind not in entry["kinds"]:
+            entry["kinds"].append(kind)
+        if origin not in entry["data_origins"]:
+            entry["data_origins"].append(origin)
     mine_stmt = (
         select(HumanReview.batch, func.count())
         .join(PreferenceAnnotation, PreferenceAnnotation.review_id == HumanReview.id)

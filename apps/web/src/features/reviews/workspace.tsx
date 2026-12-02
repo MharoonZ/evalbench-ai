@@ -200,7 +200,7 @@ function ReviewForm({ review, meta, saving, submit, serverError }: { review: Bli
             </Button>
           ) : null}
         </div>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <ResponsePanel title="Response 1" response={review.response_1} kind={review.kind} showSignals={showSignals} />
           <ResponsePanel title="Response 2" response={review.response_2} kind={review.kind} showSignals={showSignals} />
         </div>

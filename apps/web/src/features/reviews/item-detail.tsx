@@ -187,7 +187,7 @@ export function ReviewItemPage({ batch, id }: { batch: string; id: string }) {
           </CardContent>
         </Card>
 
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <ResponsePanel title="A" accent={seriesColor(0)} identity={<span className="flex items-center gap-1.5"><code className="font-mono text-xs" data-testid="candidate-a-label">{r.candidate_a.label}</code>{r.candidate_a.label.startsWith("mock") ? <MockBadge /> : null}</span>} response={r.candidate_a} kind={r.kind} showSignals />
           <ResponsePanel title="B" accent={seriesColor(1)} identity={<span className="flex items-center gap-1.5"><code className="font-mono text-xs" data-testid="candidate-b-label">{r.candidate_b.label}</code>{r.candidate_b.label.startsWith("mock") ? <MockBadge /> : null}</span>} response={r.candidate_b} kind={r.kind} showSignals />
         </div>

@@ -23,6 +23,7 @@ COPY apps/api ./apps/api
 COPY benchmarks ./benchmarks
 COPY examples ./examples
 COPY scripts ./scripts
+COPY infrastructure/sandbox ./infrastructure/sandbox
 RUN --mount=type=secret,id=extra_ca,required=false \
     if [ -s /run/secrets/extra_ca ]; then export SSL_CERT_FILE=/run/secrets/extra_ca; fi; \
     uv sync --frozen --no-dev ${EXTRAS}

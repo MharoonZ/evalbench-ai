@@ -723,7 +723,7 @@ export interface BlindResponse {
   output_text?: string;
   diff?: string | null;
   test_results?: TestResultItem[] | null;
-  metrics?: Record<string, CandidateMetric | number | string | null> | null;
+  metrics?: Record<string, unknown> | null;
   trace?: TraceEvent[] | null;
   extra?: JsonObject;
 }

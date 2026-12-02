@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "@playwright/test";
 
-import { createDataset, createFinishedRun, ensureSandbox, SAMPLES, uid, useSandbox, type Sandbox } from "./helpers";
+import { API, createDataset, createFinishedRun, createTask, ensureSandbox, SAMPLES, uid, useSandbox, type Sandbox } from "./helpers";
 
 let sandbox: Sandbox;
 test.beforeAll(async ({ request }) => {
@@ -86,7 +86,10 @@ test("evaluation wizard creates a run that progresses to completion; results, tr
   await page.getByRole("tab", { name: "Reproducibility" }).click();
   const repro = page.getByTestId("reproducibility");
   await expect(repro).toContainText("Config checksum");
-  await expect(repro.getByRole("group", { name: "Configuration snapshot" })).toContainText("prompt_template");
+  const snapshot = repro.getByRole("group", { name: "Configuration snapshot" });
+  await expect(snapshot).toContainText("dataset_fingerprint");
+  await snapshot.getByRole("button", { name: /^task:/ }).click();
+  await expect(snapshot).toContainText("prompt_template");
   await expect(repro.getByRole("group", { name: "Run manifest" })).toContainText("manifest_version");
 
   // samples: filter by model, open a cell
@@ -166,4 +169,36 @@ test("model comparison shows paired statistics, outcome breakdown and side-by-si
   // swapping A and B flips the labels (and therefore the sign of every delta)
   await page.getByRole("button", { name: "Swap A ↔ B" }).click();
   await expect(cmp.getByTestId("label-a")).toHaveText("mock-weak");
+});
+
+test("live progress streams over SSE; a running run can be cancelled and then resumed", async ({ page, request }) => {
+  // mock-flaky retries with back-off, so 60 sequential cells take several seconds: long enough to watch
+  const name = uid("e2e-live");
+  const samples = Array.from({ length: 60 }, (_, i) => ({ id: `s${i}`, input: `Compute ${i} + 1. Answer with the number only.`, expected_output: String(i + 1) }));
+  const dataset = (await (await request.post(`${API}/datasets`, { data: { project_id: sandbox.projectId, name: `${name}-data`, is_synthetic: true, samples } })).json()) as { id: string };
+  const task = await createTask(request, sandbox, `${name}-task`);
+  const res = await request.post(`${API}/runs`, { data: { project_id: sandbox.projectId, name, task_id: task.id, dataset_id: dataset.id, model_config_ids: [sandbox.models["mock-flaky"]], concurrency: 1 } });
+  expect(res.ok()).toBeTruthy();
+  const run = (await res.json()) as { id: string };
+
+  await page.goto(`/runs/${run.id}`);
+  const progress = page.getByTestId("run-progress");
+  await expect(progress).toHaveAttribute("data-status", "RUNNING");
+  await expect(page.getByTestId("progress-transport")).toHaveAttribute("data-transport", "sse");
+  const first = await progress.getByRole("progressbar").getAttribute("aria-valuenow");
+  await expect.poll(async () => Number(await progress.getByRole("progressbar").getAttribute("aria-valuenow")), { timeout: 20_000 }).toBeGreaterThan(Number(first));
+
+  // while running: retry explains why it is disabled, cancel works
+  await expect(page.getByTestId("retry-run")).toBeDisabled();
+  await expect(page.getByTestId("retry-run")).toHaveAccessibleName(/Cancel it first/);
+  await page.getByTestId("cancel-run").click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel run" }).click();
+  await expect(progress).toHaveAttribute("data-status", "CANCELLED", { timeout: 30_000 });
+  await expect(page.getByTestId("cancel-run")).toBeDisabled();
+
+  // resume: only missing / failed cells run again, until the run is terminal
+  await expect(page.getByTestId("retry-run")).toBeEnabled();
+  await page.getByTestId("retry-run").click();
+  await expect(progress).toHaveAttribute("data-status", /^(COMPLETED|PARTIALLY_COMPLETED)$/, { timeout: 60_000 });
+  await expect(progress).toContainText("60 / 60 cells processed");
 });
