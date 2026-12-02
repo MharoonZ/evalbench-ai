@@ -45,7 +45,10 @@
 
 ## Measured in this repository
 
-Numbers produced on the development container (16 vCPU, no GPU). They describe the platform overhead
+Numbers produced on the development container (a small shared CPU-only VM, no GPU). They describe the platform overhead
 with the deterministic mock provider (5–15 ms simulated latency), not any real model.
 
-See `IMPLEMENTATION_STATUS.md` for the commands and the recorded results.
+* Engine overhead, in memory: 2,000 cells (one mock model with zero simulated latency, two deterministic scorers, concurrency 32) complete in about 1.05 s, i.e. roughly 1,900 cells/s on one core. Real runs are bounded by the model endpoint, not by this.
+* Mock inference target: about 47 requests/s at concurrency 4 with 20 ms time-to-first-token and 2 ms per token — a property of the mock server settings, reported only to show the load generator working.
+
+See `IMPLEMENTATION_STATUS.md` for the commands behind these numbers.
