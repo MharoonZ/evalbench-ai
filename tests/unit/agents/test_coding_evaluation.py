@@ -34,12 +34,12 @@ def test_correct_candidate_completes_the_task(slug):
     (result,) = CodingEvaluator(sandbox).evaluate_patches(spec, snapshot, candidate(spec, "correct-fix"), "good")
     assert result.outcome == AttemptOutcome.EVALUATED and result.passed is True
     assert result.changed_files == ["textkit/slug.py"]
-    assert result.diff_stats.changed_lines == 7 and result.diff_stats.files_changed == 1
+    assert (result.diff_stats.insertions, result.diff_stats.deletions) == (3, 3) and result.diff_stats.files_changed == 1
     assert result.final_diff.startswith("diff --git a/textkit/slug.py b/textkit/slug.py")
     values = result.scores.values()
     assert values["functional_correctness"] == 1.0 and values["regression_free"] == 1.0 and values["task_completion"] == 1.0
     assert values["maintainability"] == 1.0 and values["scope"] == 1.0 and values["instruction_following"] == 1.0
-    assert values["resource_efficiency"] == pytest.approx(1 - 2.0 / 60)  # two fake jobs of 1 s against a 60 s limit
+    assert values["resource_efficiency"] == pytest.approx(1 - 32 / 256)  # max(2 s / 60 s, 32 MiB / 256 MiB)
     assert 0.99 < values["overall"] <= 1.0
     assert set(result.suites) == {"public", "heldout", "baseline_public", "baseline_heldout"}
     assert result.suites["baseline_public"].failed == 1  # the visible bug

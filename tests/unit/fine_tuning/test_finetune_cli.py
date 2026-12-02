@@ -11,9 +11,9 @@ from typer.testing import CliRunner
 
 pytest.importorskip("torch")
 
-from eval_engine.fine_tuning import benchmark_dir, detect_capabilities  # noqa: E402
-from evalbench.cli.main import app  # noqa: E402
-from evalbench.exit_codes import ExitCode  # noqa: E402
+from eval_engine.fine_tuning import benchmark_dir, detect_capabilities
+from evalbench.cli.main import app
+from evalbench.exit_codes import ExitCode
 
 runner = CliRunner()
 BENCH = benchmark_dir()
@@ -48,8 +48,11 @@ def test_run_json_output_and_result_file(tmp_path: Path, base_dir: Path) -> None
 def test_run_human_output_overrides_and_resume(tmp_path: Path, base_dir: Path) -> None:
     cfg = _config(tmp_path, base_dir)
     assert runner.invoke(app, ["finetune", "run", "-c", str(cfg), "-o", str(tmp_path / "first"), "--json"]).exit_code == 0
-    result = runner.invoke(app, ["finetune", "run", "-c", str(cfg), "--method", "lora", "--seed", "3", "-o", str(tmp_path / "other")])
+    result = runner.invoke(app, ["finetune", "run", "-c", str(cfg), "--method", "lora", "--seed", "3", "--lr", "0.01", "--epochs", "1", "-o", str(tmp_path / "other")])
     assert result.exit_code == 0, result.output
+    stored = json.loads((tmp_path / "other" / "result.json").read_text())["config"]
+    assert (stored["method"], stored["seed"], stored["training"]["learning_rate"], stored["training"]["num_epochs"]) == ("lora", 3, 0.01, 1.0)
+    assert stored["training"]["max_steps"] == 6, "overrides must not discard the rest of the training section"
     text = " ".join(result.output.split())
     assert "lora on" in text and "executed on cpu" in text and "Base vs fine-tuned on the same held-out set" in text
     assert "mixed precision: requested=off applied=False" in text and "GPU memory: n/a - no CUDA device" in text
@@ -81,7 +84,7 @@ def test_run_failure_exit_codes(tmp_path: Path, base_dir: Path) -> None:
     contaminated = runner.invoke(app, ["finetune", "run", "--config", str(cfg), "--json"])
     payload = json.loads(contaminated.stdout)
     assert contaminated.exit_code == ExitCode.EVALUATION_FAILED and "contamination detected" in payload["error"]
-    assert payload["errors"] == ["60 shared prompt(s) between train and test"]
+    assert sum(int(e.split()[0]) for e in payload["errors"]) == 60 and all("shared prompt(s) between" in e for e in payload["errors"])
 
 
 def test_check_data_on_the_bundled_benchmark() -> None:

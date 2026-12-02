@@ -78,7 +78,9 @@ def test_multiclass_metrics_match_hand_computation() -> None:
 
 def test_brier_binary_is_half_of_multiclass_form() -> None:
     onehot = np.eye(2)[Y_TRUE]
-    assert brier_score(Y_TRUE, PROBA) == pytest.approx(float(np.mean(np.sum((PROBA - onehot) ** 2, axis=1))) / 2)
+    assert brier_score(Y_TRUE, PROBA) == pytest.approx(
+        float(np.mean(np.sum((PROBA - onehot) ** 2, axis=1))) / 2
+    )
 
 
 def test_undefined_metrics_are_none_with_a_reason_not_zero() -> None:

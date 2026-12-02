@@ -30,7 +30,9 @@ from eval_engine.stats import (
 def fast_macro_f1(y_true: np.ndarray, y_pred: np.ndarray, n_classes: int) -> float:
     """Macro F1 from a bincount confusion matrix, averaged over classes present in y_true or y_pred
     (the same convention as ``sklearn.metrics.f1_score(average="macro")``)."""
-    cm = np.bincount(y_true * n_classes + y_pred, minlength=n_classes * n_classes).reshape(n_classes, n_classes)
+    cm = np.bincount(y_true * n_classes + y_pred, minlength=n_classes * n_classes).reshape(
+        n_classes, n_classes
+    )
     tp = np.diag(cm).astype(float)
     predicted, actual = cm.sum(axis=0), cm.sum(axis=1)
     denom = predicted + actual
@@ -51,7 +53,12 @@ def fast_binary_auc(positive: np.ndarray, score: np.ndarray) -> float:
 
 
 def bootstrap_metric_ci(
-    statistic: Callable[[np.ndarray], float], n: int, *, confidence: float = 0.95, n_resamples: int = 1000, seed: int = 0
+    statistic: Callable[[np.ndarray], float],
+    n: int,
+    *,
+    confidence: float = 0.95,
+    n_resamples: int = 1000,
+    seed: int = 0,
 ) -> BootstrapResult:
     """Percentile bootstrap for a statistic of *row indices* (``statistic(idx) -> float``).
 
@@ -70,14 +77,35 @@ def bootstrap_metric_ci(
     boots = np.array([statistic(row) for row in rng.integers(0, n, size=(n_resamples, n))], dtype=float)
     boots = boots[np.isfinite(boots)]
     if boots.size < max(10, n_resamples // 2):
-        return BootstrapResult(estimate=estimate, ci_low=None, ci_high=None, n=n, confidence=confidence, n_resamples=int(boots.size))
+        return BootstrapResult(
+            estimate=estimate,
+            ci_low=None,
+            ci_high=None,
+            n=n,
+            confidence=confidence,
+            n_resamples=int(boots.size),
+        )
     alpha = (1 - confidence) / 2
     low, high = np.quantile(boots, [alpha, 1 - alpha])
-    return BootstrapResult(estimate=estimate, ci_low=float(low), ci_high=float(high), n=n, confidence=confidence, n_resamples=int(boots.size))
+    return BootstrapResult(
+        estimate=estimate,
+        ci_low=float(low),
+        ci_high=float(high),
+        n=n,
+        confidence=confidence,
+        n_resamples=int(boots.size),
+    )
 
 
 def classification_cis(
-    y_true: Any, y_pred: Any, proba: np.ndarray | None, n_classes: int, *, confidence: float = 0.95, n_resamples: int = 1000, seed: int = 0
+    y_true: Any,
+    y_pred: Any,
+    proba: np.ndarray | None,
+    n_classes: int,
+    *,
+    confidence: float = 0.95,
+    n_resamples: int = 1000,
+    seed: int = 0,
 ) -> dict[str, BootstrapResult]:
     """Bootstrap CIs over test rows for accuracy, macro-F1 and (binary problems) ROC-AUC."""
     y_true = np.asarray(y_true, dtype=int)
@@ -94,12 +122,18 @@ def classification_cis(
     if proba is not None and n_classes == 2:
         positive, score = y_true == 1, np.asarray(proba)[:, 1]
         out["roc_auc"] = bootstrap_metric_ci(
-            lambda idx: fast_binary_auc(positive[idx], score[idx]), y_true.size, confidence=confidence, n_resamples=n_resamples, seed=seed
+            lambda idx: fast_binary_auc(positive[idx], score[idx]),
+            y_true.size,
+            confidence=confidence,
+            n_resamples=n_resamples,
+            seed=seed,
         )
     return out
 
 
-def regression_cis(y_true: Any, y_pred: Any, *, confidence: float = 0.95, n_resamples: int = 1000, seed: int = 0) -> dict[str, BootstrapResult]:
+def regression_cis(
+    y_true: Any, y_pred: Any, *, confidence: float = 0.95, n_resamples: int = 1000, seed: int = 0
+) -> dict[str, BootstrapResult]:
     """Bootstrap CIs over test rows for MAE, RMSE and R^2."""
     y_true = np.asarray(y_true, dtype=float)
     error = np.asarray(y_pred, dtype=float) - y_true
@@ -152,16 +186,34 @@ def corrected_resampled_ttest(
     k = int(a.size)
     ratio = n_test / n_train
     if k < 2:
-        return CorrectedTTest(n_folds=k, mean_delta=None, t_statistic=None, p_value=None, df=max(k - 1, 0), test_train_ratio=ratio, reason="needs at least 2 folds")
+        return CorrectedTTest(
+            n_folds=k,
+            mean_delta=None,
+            t_statistic=None,
+            p_value=None,
+            df=max(k - 1, 0),
+            test_train_ratio=ratio,
+            reason="needs at least 2 folds",
+        )
     delta = b - a
     mean, var = float(delta.mean()), float(delta.var(ddof=1))
     if var == 0.0:
         p = 1.0 if mean == 0.0 else None
         reason = None if mean == 0.0 else "fold differences have zero variance; the t statistic is undefined"
-        return CorrectedTTest(n_folds=k, mean_delta=mean, t_statistic=None, p_value=p, df=k - 1, test_train_ratio=ratio, reason=reason)
+        return CorrectedTTest(
+            n_folds=k,
+            mean_delta=mean,
+            t_statistic=None,
+            p_value=p,
+            df=k - 1,
+            test_train_ratio=ratio,
+            reason=reason,
+        )
     t = mean / float(np.sqrt((1.0 / k + ratio) * var))
     p = float(2 * sps.t.sf(abs(t), df=k - 1))
-    return CorrectedTTest(n_folds=k, mean_delta=mean, t_statistic=float(t), p_value=p, df=k - 1, test_train_ratio=ratio)
+    return CorrectedTTest(
+        n_folds=k, mean_delta=mean, t_statistic=float(t), p_value=p, df=k - 1, test_train_ratio=ratio
+    )
 
 
 def holm_adjust(p_values: Sequence[float | None]) -> list[float | None]:

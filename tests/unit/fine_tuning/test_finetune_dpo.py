@@ -12,7 +12,14 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from eval_engine.core.cancel import CancellationToken  # noqa: E402
-from eval_engine.fine_tuning import FineTuneConfig, FineTuningError, FineTuningUnavailable, benchmark_dir, load_preference_file, run_finetune  # noqa: E402
+from eval_engine.fine_tuning import (  # noqa: E402
+    FineTuneConfig,
+    FineTuningError,
+    FineTuningUnavailable,
+    benchmark_dir,
+    load_preference_file,
+    run_finetune,
+)
 from eval_engine.fine_tuning.dpo import (  # noqa: E402
     NativeDPO,
     compare_preference_evals,

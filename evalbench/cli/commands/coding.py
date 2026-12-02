@@ -10,7 +10,6 @@ import typer
 from rich.table import Table
 
 from eval_engine.agents import (
-    SCORE_NAMES,
     AttemptResult,
     CodingEvaluator,
     CodingTaskSpec,

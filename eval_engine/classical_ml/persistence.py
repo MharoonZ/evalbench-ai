@@ -56,7 +56,9 @@ class ModelMetadata(BaseModel):
     numeric_features: list[str] = Field(default_factory=list)
     categorical_features: list[str] = Field(default_factory=list)
     target_name: str | None = None
-    class_names: list[str] = Field(default_factory=list, description="Index = class code predicted by the pipeline")
+    class_names: list[str] = Field(
+        default_factory=list, description="Index = class code predicted by the pipeline"
+    )
     params: dict[str, Any] = Field(default_factory=dict)
     seed: int = 0
     config_checksum: str = ""
@@ -97,7 +99,9 @@ def save_model(model: Any, metadata: ModelMetadata, path: str | Path) -> tuple[P
     model_path.parent.mkdir(parents=True, exist_ok=True)
     data = dump_model_bytes(model)
     model_path.write_bytes(data)
-    stamped = metadata.model_copy(update={"model_sha256": hashlib.sha256(data).hexdigest(), "model_size_bytes": len(data)})
+    stamped = metadata.model_copy(
+        update={"model_sha256": hashlib.sha256(data).hexdigest(), "model_size_bytes": len(data)}
+    )
     sidecar = model_path.with_name(model_path.name + SIDECAR_SUFFIX)
     sidecar.write_text(stamped.model_dump_json(indent=2), encoding="utf-8")
     return model_path, sidecar
@@ -140,11 +144,15 @@ def records_to_frame(records: list[dict[str, Any]], metadata: ModelMetadata) -> 
         converted = pd.to_numeric(frame[column], errors="coerce")
         bad = converted.isna() & frame[column].notna()
         if bad.any():
-            raise MLError(f"feature '{column}' must be numeric (bad value in record {int(np.flatnonzero(bad)[0])})")
+            raise MLError(
+                f"feature '{column}' must be numeric (bad value in record {int(np.flatnonzero(bad)[0])})"
+            )
         frame[column] = converted.astype(float)
     for column in metadata.categorical_features:
         values = frame[column]
-        frame[column] = values.map(lambda v: v if v is None or (isinstance(v, float) and np.isnan(v)) else _category_text(v)).astype(object)
+        frame[column] = values.map(
+            lambda v: v if v is None or (isinstance(v, float) and np.isnan(v)) else _category_text(v)
+        ).astype(object)
         frame.loc[values.isna(), column] = np.nan
     return frame
 

@@ -1,7 +1,6 @@
 """Held-out tests for turn 1 of the top-words task (never shown to the candidate)."""
 
 import pytest
-
 from textkit.stats import top_words
 
 TEXT = "the cat and the dog and the bird"

@@ -8,7 +8,7 @@ it agrees with the test runner's exit code (see :func:`build_suite`).
 from __future__ import annotations
 
 import json
-import xml.etree.ElementTree as ET  # noqa: S405 - input is size-bounded and DTD/entity declarations are refused
+import xml.etree.ElementTree as ET
 from collections import Counter
 from enum import StrEnum
 from typing import Any, Literal

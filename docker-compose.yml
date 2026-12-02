@@ -17,7 +17,7 @@ x-api-env: &api-env
   EVALBENCH_ALLOWED_ENDPOINT_HOSTS: ${EVALBENCH_ALLOWED_ENDPOINT_HOSTS:-[]}
   EVALBENCH_SANDBOX_URL: http://sandbox-runner:8090
   EVALBENCH_SANDBOX_TOKEN: ${EVALBENCH_SANDBOX_TOKEN:-local-demo-sandbox-token-change-me}
-  EVALBENCH_MOCK_LLM_URL: http://mock-llm:8001
+  EVALBENCH_MOCK_LLM_URL: http://mock-llm:18100
   # Provider keys are optional; model configs reference them by NAME only.
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -94,6 +94,7 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
+      sandbox-runner: {condition: service_healthy}
     networks: [backend, sandbox-control]
 
   # The ONLY service with access to the Docker daemon. It is not published on the host and is reachable
@@ -117,7 +118,7 @@ services:
   # Deterministic OpenAI-compatible mock server used as the offline target for inference benchmarks.
   mock-llm:
     <<: *api-image
-    command: ["python", "-m", "eval_engine.inference.mock_server", "--host", "0.0.0.0", "--port", "8001"]
+    command: ["python", "-m", "eval_engine.inference.mock_server", "--host", "0.0.0.0", "--port", "18100"]
     networks: [backend]
 
   web:

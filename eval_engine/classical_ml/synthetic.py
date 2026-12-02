@@ -18,7 +18,9 @@ SYNTHETIC_CHURN_ROWS = 600
 SYNTHETIC_CHURN_TARGET = "churned"
 
 
-def generate_synthetic_churn(n_rows: int = SYNTHETIC_CHURN_ROWS, seed: int = SYNTHETIC_CHURN_SEED) -> pd.DataFrame:
+def generate_synthetic_churn(
+    n_rows: int = SYNTHETIC_CHURN_ROWS, seed: int = SYNTHETIC_CHURN_SEED
+) -> pd.DataFrame:
     """Return the synthetic churn table (mixed numeric/categorical features, about 4% missing cells).
 
     The label follows a known logistic model of the *complete* features, so a reasonable classifier
@@ -64,7 +66,13 @@ def generate_synthetic_churn(n_rows: int = SYNTHETIC_CHURN_ROWS, seed: int = SYN
             SYNTHETIC_CHURN_TARGET: np.where(churned == 1, "yes", "no"),
         }
     )
-    for column, rate in (("age", 0.08), ("monthly_spend", 0.06), ("logins_per_month", 0.10), ("region", 0.07), ("payment_method", 0.05)):
+    for column, rate in (
+        ("age", 0.08),
+        ("monthly_spend", 0.06),
+        ("logins_per_month", 0.10),
+        ("region", 0.07),
+        ("payment_method", 0.05),
+    ):
         mask = rng.random(n_rows) < rate
         frame.loc[mask, column] = np.nan
     return frame
@@ -72,4 +80,6 @@ def generate_synthetic_churn(n_rows: int = SYNTHETIC_CHURN_ROWS, seed: int = SYN
 
 def synthetic_churn_csv(n_rows: int = SYNTHETIC_CHURN_ROWS, seed: int = SYNTHETIC_CHURN_SEED) -> str:
     """CSV text of the dataset with a fixed float format so the file is byte-stable."""
-    return generate_synthetic_churn(n_rows, seed).to_csv(index=False, float_format="%.2f", lineterminator="\n")
+    return generate_synthetic_churn(n_rows, seed).to_csv(
+        index=False, float_format="%.2f", lineterminator="\n"
+    )

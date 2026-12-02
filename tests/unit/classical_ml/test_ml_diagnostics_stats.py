@@ -58,7 +58,9 @@ def test_roc_pr_curves_binary_and_downsampling() -> None:
     assert len(roc) == len(pr) == 1 and roc[0].label == "pos"
     assert (roc[0].x[0], roc[0].y[0]) == (0.0, 0.0) and (roc[0].x[-1], roc[0].y[-1]) == (1.0, 1.0)
     assert roc[0].area == pytest.approx(21 / 24)
-    assert float(np.trapezoid(roc[0].y, roc[0].x)) == pytest.approx(21 / 24)  # the points integrate to the AUC
+    assert float(np.trapezoid(roc[0].y, roc[0].x)) == pytest.approx(
+        21 / 24
+    )  # the points integrate to the AUC
     assert pr[0].area == pytest.approx((3 + 4 / 5 + 5 / 6 + 6 / 7) / 6)
     assert pr[0].thresholds[-1] is None  # the (recall=0, precision=1) anchor has no threshold
 
@@ -68,7 +70,9 @@ def test_roc_pr_curves_binary_and_downsampling() -> None:
     big_roc, big_pr = roc_pr_curves(y, np.column_stack([1 - score, score]), ["a", "b"], max_points=50)
     assert len(big_roc[0].x) <= 50 and len(big_pr[0].x) <= 50
     assert big_roc[0].n_points_original > 50
-    assert big_roc[0].area == pytest.approx(skm.roc_auc_score(y, score))  # area is exact, not from the thinned points
+    assert big_roc[0].area == pytest.approx(
+        skm.roc_auc_score(y, score)
+    )  # area is exact, not from the thinned points
 
 
 def test_roc_curves_multiclass_skip_absent_classes() -> None:
@@ -162,13 +166,17 @@ def test_error_slices_surface_the_bad_segment_and_respect_min_support() -> None:
     assert len(missing) == 1 and missing[0].support == 20
 
     with pytest.raises(ValueError):
-        error_slice_analysis(frame, losses[:10], metric="mae", numeric_features=["x"], categorical_features=[])
+        error_slice_analysis(
+            frame, losses[:10], metric="mae", numeric_features=["x"], categorical_features=[]
+        )
 
 
 def test_error_slices_mae_metric() -> None:
     frame = pd.DataFrame({"g": np.array(["lo"] * 20 + ["hi"] * 20, dtype=object)})
     losses = np.array([1.0] * 20 + [3.0] * 20)
-    out = error_slice_analysis(frame, losses, metric="mae", numeric_features=[], categorical_features=["g"], min_support=5)
+    out = error_slice_analysis(
+        frame, losses, metric="mae", numeric_features=[], categorical_features=["g"], min_support=5
+    )
     assert out.overall == pytest.approx(2.0)
     assert [(s.slice, s.metric) for s in out.worst] == [("hi", 3.0)]
     assert out.worst[0].ci_low == pytest.approx(3.0) == pytest.approx(out.worst[0].ci_high)  # zero variance
@@ -271,7 +279,9 @@ def test_paired_test_set_comparison_classification() -> None:
     loss_a[:12] = 1
     loss_b = np.zeros(60)
     loss_b[:2] = 1
-    out = compare_on_test_set(loss_a, loss_b, loss="zero_one_error", classification=True, n_resamples=2000, seed=0)
+    out = compare_on_test_set(
+        loss_a, loss_b, loss="zero_one_error", classification=True, n_resamples=2000, seed=0
+    )
     assert out.mean_loss_a == pytest.approx(0.2) and out.mean_loss_b == pytest.approx(2 / 60)
     assert out.mean_delta == pytest.approx(-10 / 60)
     assert (out.b_better, out.a_better, out.ties) == (10, 0, 50)
@@ -279,5 +289,7 @@ def test_paired_test_set_comparison_classification() -> None:
     assert out.mcnemar["p_value"] == pytest.approx(2 * 0.5**10)  # exact binomial, two-sided
     assert out.ci_high < 0 and out.p_value_permutation < 0.01
 
-    regression = compare_on_test_set([1.0, 2.0, 3.0], [1.0, 2.0, 3.0], loss="absolute_error", classification=False)
+    regression = compare_on_test_set(
+        [1.0, 2.0, 3.0], [1.0, 2.0, 3.0], loss="absolute_error", classification=False
+    )
     assert regression.mcnemar is None and regression.mean_delta == 0.0 and regression.ties == 3

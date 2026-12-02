@@ -34,8 +34,19 @@ from eval_engine.fine_tuning import (  # noqa: E402
     prepare_splits,
 )
 from eval_engine.fine_tuning.data import ChatMessage, collate, tokenize_examples  # noqa: E402
-from eval_engine.fine_tuning.evaluate import EvalReport, example_nll, generate_completions, mean_loss, stop_token_ids  # noqa: E402
-from eval_engine.fine_tuning.modeling import apply_lora, base_weights_fingerprint, count_parameters, resolve_device  # noqa: E402
+from eval_engine.fine_tuning.evaluate import (  # noqa: E402
+    EvalReport,
+    example_nll,
+    generate_completions,
+    mean_loss,
+    stop_token_ids,
+)
+from eval_engine.fine_tuning.modeling import (  # noqa: E402
+    apply_lora,
+    base_weights_fingerprint,
+    count_parameters,
+    resolve_device,
+)
 from eval_engine.fine_tuning.tiny import build_tiny_model, build_tiny_tokenizer, pretrain_tiny, read_corpus  # noqa: E402
 from eval_engine.stats import mcnemar_test, paired_bootstrap  # noqa: E402
 
@@ -212,7 +223,7 @@ def test_lora_freezes_the_base_and_adds_only_adapter_parameters(base_dir: Path) 
     with torch.no_grad():
         next(p for n, p in wrapped.named_parameters() if "lora_" not in n).add_(1.0)
     assert base_weights_fingerprint(wrapped) != fingerprint, "the fingerprint must notice a changed base weight"
-    with pytest.raises(FineTuningError, match="Set lora.target_modules"):
+    with pytest.raises(FineTuningError, match=r"Set lora\.target_modules"):
         apply_lora(AutoModelForCausalLM.from_pretrained(base_dir, local_files_only=True), LoraSettings(target_modules=["does_not_exist"]))
 
 
@@ -307,7 +318,7 @@ def test_compare_evals_pairs_by_id_and_reports_mcnemar() -> None:
     assert cmp.mcnemar == mcnemar_test([v == 1.0 for v in base_em], [v == 1.0 for v in tuned_em]) and cmp.mcnemar["discordant"] == 27
     assert "loss 3.1950 -> 1.1950 (delta -2.0000" in cmp.summary and not cmp.notes
 
-    subset = _report("tuned", ids[:10] + ["other"], [1.0] * 11, [1.0] * 11)
+    subset = _report("tuned", [*ids[:10], "other"], [1.0] * 11, [1.0] * 11)
     partial = compare_evals(base, subset, n_resamples=200)
     assert partial.n_pairs == 10 and any("intersection" in n for n in partial.notes) and any("only 10 paired examples" in n for n in partial.notes)
     loss_only = compare_evals(_report("b", ids, [1.0] * 40, [None] * 40), _report("t", ids, [1.0] * 40, [None] * 40), n_resamples=200)

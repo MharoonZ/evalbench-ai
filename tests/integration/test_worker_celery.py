@@ -61,9 +61,8 @@ def worker_stack(tmp_path, monkeypatch):
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
     )
-    from fastapi.testclient import TestClient
-
     from evalbench_api.main import create_app
+    from fastapi.testclient import TestClient
 
     try:
         with TestClient(create_app()) as client:

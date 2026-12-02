@@ -141,7 +141,7 @@ def test_clone_at_pinned_commit_from_a_local_repository(tmp_path: Path):
     snap = clone_at_commit(f"file://{origin}", first)
     assert snap.files == {"m.py": b"v = 1\n"}
     assert snap.commit_sha == first
-    with pytest.raises(SnapshotError, match="not found|fetch failed"):
+    with pytest.raises(SnapshotError, match=r"not found|fetch failed"):
         clone_at_commit(f"file://{origin}", "0" * 40)
 
 
@@ -209,7 +209,7 @@ def _minimal(**overrides: object) -> dict[str, object]:
         {"test_commands": {"bogus": ["python"]}},
         {"constraints": [{"description": "c", "check": {"type": "max_changed_files", "value": "many"}}]},
         {"constraints": [{"description": "c", "check": {"type": "forbidden_pattern", "value": "("}}]},
-        {"evaluation": {"weights": {k: 0 for k in ("functional_correctness", "regression_free", "task_completion", "maintainability", "scope", "instruction_following", "resource_efficiency")}}},
+        {"evaluation": {"weights": dict.fromkeys(("functional_correctness", "regression_free", "task_completion", "maintainability", "scope", "instruction_following", "resource_efficiency"), 0)}},
         {"candidates": [{"label": "a", "patches": ["p"]}, {"label": "a", "patches": ["p"]}]},
         {"candidates": [{"label": "a", "patches": ["p1", "p2"]}]},
         {"unknown_key": 1},

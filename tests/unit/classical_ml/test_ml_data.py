@@ -116,7 +116,9 @@ def test_task_type_inference_and_override() -> None:
     with pytest.raises(DatasetError, match="must be numeric for regression"):
         dataset_from_frame(frame, target="label", task_type="regression")
     with pytest.raises(DatasetError, match="classes"):
-        dataset_from_frame(pd.DataFrame({"a": np.arange(300.0), "t": [f"c{i}" for i in range(300)]}), target="t")
+        dataset_from_frame(
+            pd.DataFrame({"a": np.arange(300.0), "t": [f"c{i}" for i in range(300)]}), target="t"
+        )
     unsupervised = dataset_from_frame(frame.drop(columns=["label"]), target=None, task_type="clustering")
     assert unsupervised.task_type == "clustering" and unsupervised.y is None
 

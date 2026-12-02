@@ -72,11 +72,15 @@ class ClusteringMetrics(BaseModel):
     davies_bouldin: float | None
     inertia: float | None = None
     cluster_sizes: list[int]
-    adjusted_rand_index: float | None = Field(None, description="Agreement with reference labels, when the dataset has them")
+    adjusted_rand_index: float | None = Field(
+        None, description="Agreement with reference labels, when the dataset has them"
+    )
     unavailable: dict[str, str] = Field(default_factory=dict)
 
     def scalars(self) -> dict[str, float | None]:
-        return {k: getattr(self, k) for k in ("silhouette", "davies_bouldin", "inertia", "adjusted_rand_index")}
+        return {
+            k: getattr(self, k) for k in ("silhouette", "davies_bouldin", "inertia", "adjusted_rand_index")
+        }
 
 
 HIGHER_IS_BETTER: dict[str, bool] = {
@@ -87,10 +91,21 @@ HIGHER_IS_BETTER: dict[str, bool] = {
     "adjusted_rand_index": True,
 }  # fmt: skip
 
-PRIMARY_METRIC: dict[str, str] = {"classification": "f1_macro", "regression": "rmse", "clustering": "silhouette"}
+PRIMARY_METRIC: dict[str, str] = {
+    "classification": "f1_macro",
+    "regression": "rmse",
+    "clustering": "silhouette",
+}
 DEFAULT_SCORING: dict[str, str] = {"classification": "f1_macro", "regression": "neg_root_mean_squared_error"}
 ALLOWED_SCORING: dict[str, tuple[str, ...]] = {
-    "classification": ("accuracy", "balanced_accuracy", "f1_macro", "f1_weighted", "roc_auc_ovr", "neg_log_loss"),
+    "classification": (
+        "accuracy",
+        "balanced_accuracy",
+        "f1_macro",
+        "f1_weighted",
+        "roc_auc_ovr",
+        "neg_log_loss",
+    ),
     "regression": ("neg_root_mean_squared_error", "neg_mean_absolute_error", "neg_mean_squared_error", "r2"),
 }
 
@@ -127,7 +142,9 @@ def classification_metrics(
     if y_true.size == 0:
         raise ValueError("cannot compute metrics on an empty evaluation set")
     unavailable: dict[str, str] = {}
-    precision, recall, f1, support = skm.precision_recall_fscore_support(y_true, y_pred, labels=codes, zero_division=0)
+    precision, recall, f1, support = skm.precision_recall_fscore_support(
+        y_true, y_pred, labels=codes, zero_division=0
+    )
     cm = skm.confusion_matrix(y_true, y_pred, labels=codes)
     present = np.bincount(y_true, minlength=k) > 0
     # Macro averages run over the classes that actually occur in y_true or y_pred; a class absent from
@@ -210,7 +227,12 @@ def regression_metrics(y_true: Any, y_pred: Any) -> RegressionMetrics:
 
 
 def clustering_metrics(
-    features: np.ndarray, assignments: Any, *, inertia: float | None = None, reference_labels: Any = None, seed: int = 0,
+    features: np.ndarray,
+    assignments: Any,
+    *,
+    inertia: float | None = None,
+    reference_labels: Any = None,
+    seed: int = 0,
     silhouette_sample_size: int = 5000,
 ) -> ClusteringMetrics:
     """Internal validity indices on the (preprocessed) feature matrix.

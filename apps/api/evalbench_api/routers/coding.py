@@ -14,7 +14,19 @@ from sqlalchemy import select
 from eval_engine.agents import SCORE_NAMES, AttemptResult, CodingTaskSpec
 from eval_engine.core.types import utcnow
 from eval_engine.reporting.manifest import build_manifest
-from evalbench_api.deps import DB, Cfg, CurrentUser, Editor, Page, Paging, audit, get_or_404, get_project, make_page, paginate
+from evalbench_api.deps import (
+    DB,
+    Cfg,
+    CurrentUser,
+    Editor,
+    Page,
+    Paging,
+    audit,
+    get_or_404,
+    get_project,
+    make_page,
+    paginate,
+)
 from evalbench_api.errors import Conflict, NotFound, Unprocessable
 from evalbench_api.jobs import dispatch
 from evalbench_api.models import AgentAttempt, CodingTask, ExecutionTrace, ModelConfigRow, TestResult
@@ -28,6 +40,7 @@ router = APIRouter(prefix="/coding", tags=["coding agents"])
 
 MAX_CANDIDATES = 10
 MAX_PATCH_CHARS = 2_000_000
+TIE_TOLERANCE = 0.005  # overall scores closer than this are reported as a tie (no winner)
 
 
 # ------------------------------------------------------------------------------------------ schemas
@@ -307,7 +320,7 @@ def load_demo(body: DemoIn, db: DB, user: Editor) -> Any:
     (flagged ``result_source="imported"``)."""
     get_project(db, body.project_id)
     loaded = svc.load_demo_tasks(db, body.project_id)
-    for task, _spec_ in loaded:
+    for task, _ in loaded:
         if body.include_reference_results:
             reference = svc.reference_results(task.name)
             already = db.scalar(select(AgentAttempt.id).where(AgentAttempt.idempotency_key == svc.idempotency_value(task.id, "bundled-reference", 0, 1)))
@@ -579,7 +592,8 @@ def get_comparison(comparison_id: uuid.UUID, db: DB, _: CurrentUser) -> dict[str
     """Side-by-side view of every candidate evaluated together.
 
     ``ranking`` orders candidates by the overall score of their last turn; candidates without an overall
-    score are listed under ``unranked`` with the reason. With a single task there is no sample to
+    score are listed under ``unranked`` with the reason. ``winner`` is only set when the leader is ahead by
+    more than ``tie_tolerance``. With a single task there is no sample to
     compute confidence intervals from, so none are reported: differences here are descriptive.
     """
     rows = svc.comparison_attempts(db, comparison_id)
@@ -603,17 +617,20 @@ def get_comparison(comparison_id: uuid.UUID, db: DB, _: CurrentUser) -> dict[str
             }  # fmt: skip
         )
     score_table = {name: {label: ((final[label].scores or {}).get("values") or {}).get(name) for label in labels} for name in SCORE_NAMES}
-    ranked = sorted((label for label in labels if score_table["overall"][label] is not None), key=lambda label: (-score_table["overall"][label], label))
+    overall: dict[str, float] = {label: value for label, value in score_table["overall"].items() if value is not None}
+    ranked = sorted(overall, key=lambda label: (-overall[label], label))
     unranked = [
         {"label": label, "reason": final[label].error or ((final[label].scores or {}).get("overall") or {}).get("reason") or f"status {final[label].status}"}
         for label in labels
-        if score_table["overall"][label] is None
+        if label not in overall
     ]
     tests: dict[str, dict[str, dict[str, str]]] = {}
     for label in labels:
         for test in db.scalars(select(TestResult).where(TestResult.agent_attempt_id == final[label].id, TestResult.suite.in_(("public", "heldout")))):
             tests.setdefault(test.suite, {}).setdefault(test.test_name, {})[label] = test.outcome
-    winner = ranked[0] if ranked and (len(ranked) == 1 or score_table["overall"][ranked[0]] > score_table["overall"][ranked[1]]) else None
+    # Resource usage adds run-to-run noise in the third decimal; do not call a winner inside that noise.
+    lead = overall[ranked[0]] - overall[ranked[1]] if len(ranked) > 1 else None
+    winner = ranked[0] if ranked and (lead is None or lead > TIE_TOLERANCE) else None
     return {
         "comparison_id": str(comparison_id),
         "task": {"id": str(task.id), "name": task.name, "is_synthetic": task.is_synthetic, "turns": _spec(task).turns} if task else None,
@@ -621,9 +638,10 @@ def get_comparison(comparison_id: uuid.UUID, db: DB, _: CurrentUser) -> dict[str
         "labels": labels,
         "candidates": candidates,
         "score_table": score_table,
-        "ranking": [{"rank": i + 1, "label": label, "overall": score_table["overall"][label]} for i, label in enumerate(ranked)],
+        "ranking": [{"rank": i + 1, "label": label, "overall": overall[label]} for i, label in enumerate(ranked)],
         "unranked": unranked,
         "winner": winner,
+        "tie_tolerance": TIE_TOLERANCE,
         "tests": {suite: [{"test_name": name, "outcomes": outcomes} for name, outcomes in sorted(cases.items())] for suite, cases in tests.items()},
         "diffs": {label: {"changed_files": final[label].changed_files or [], "diff_stats": final[label].diff_stats or {}, "final_diff": final[label].final_diff} for label in labels},
         "contains_imported": any(r.result_source == "imported" for r in rows),

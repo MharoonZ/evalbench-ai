@@ -69,13 +69,29 @@ def calibration_curve(
         mask = index == b
         count = int(mask.sum())
         if count == 0:
-            bins.append(CalibrationBin(lower=float(edges[b]), upper=float(edges[b + 1]), count=0, mean_confidence=None, observed_frequency=None))
+            bins.append(
+                CalibrationBin(
+                    lower=float(edges[b]),
+                    upper=float(edges[b + 1]),
+                    count=0,
+                    mean_confidence=None,
+                    observed_frequency=None,
+                )
+            )
             continue
         mean_conf, observed = float(conf[mask].mean()), float(hit[mask].mean())
         gap = abs(observed - mean_conf)
         ece += count / conf.size * gap
         mce = max(mce, gap)
-        bins.append(CalibrationBin(lower=float(edges[b]), upper=float(edges[b + 1]), count=count, mean_confidence=mean_conf, observed_frequency=observed))
+        bins.append(
+            CalibrationBin(
+                lower=float(edges[b]),
+                upper=float(edges[b + 1]),
+                count=count,
+                mean_confidence=mean_conf,
+                observed_frequency=observed,
+            )
+        )
     return CalibrationCurve(kind=kind, label=label, n_bins=n_bins, ece=float(ece), mce=float(mce), bins=bins)
 
 
@@ -115,8 +131,12 @@ def roc_pr_curves(
         keep = downsample_indices(fpr.size, max_points)
         roc.append(
             CurveSeries(
-                label=labels[c], x=[float(v) for v in fpr[keep]], y=[float(v) for v in tpr[keep]], thresholds=_finite(thr[keep]),
-                area=float(skm.roc_auc_score(positive, score)), n_points_original=int(fpr.size),
+                label=labels[c],
+                x=[float(v) for v in fpr[keep]],
+                y=[float(v) for v in tpr[keep]],
+                thresholds=_finite(thr[keep]),
+                area=float(skm.roc_auc_score(positive, score)),
+                n_points_original=int(fpr.size),
             )  # fmt: skip
         )
         precision, recall, pthr = skm.precision_recall_curve(positive, score)
@@ -124,8 +144,11 @@ def roc_pr_curves(
         keep = downsample_indices(recall.size, max_points)
         pr.append(
             CurveSeries(
-                label=labels[c], x=[float(v) for v in recall[keep]], y=[float(v) for v in precision[keep]],
-                thresholds=_finite(pthr[keep]), area=float(skm.average_precision_score(positive, score)),
+                label=labels[c],
+                x=[float(v) for v in recall[keep]],
+                y=[float(v) for v in precision[keep]],
+                thresholds=_finite(pthr[keep]),
+                area=float(skm.average_precision_score(positive, score)),
                 n_points_original=int(recall.size),
             )  # fmt: skip
         )
@@ -157,7 +180,9 @@ class ResidualAnalysis(BaseModel):
     skewness: float | None
     excess_kurtosis: float | None
     normality: NormalityTest
-    heteroscedasticity_spearman: float | None = Field(None, description="Spearman correlation of |residual| with the prediction")
+    heteroscedasticity_spearman: float | None = Field(
+        None, description="Spearman correlation of |residual| with the prediction"
+    )
     heteroscedasticity_p_value: float | None = None
     predicted: list[float] = Field(description="x of the residual-vs-predicted scatter (down-sampled)")
     residuals: list[float] = Field(description="y of the residual-vs-predicted scatter (down-sampled)")
@@ -171,9 +196,13 @@ def normality_test(residuals: np.ndarray) -> NormalityTest:
     """Shapiro-Wilk for 3 <= n <= 5000 (its validated range), D'Agostino-Pearson above that."""
     n = residuals.size
     if n < 3:
-        return NormalityTest(test=None, statistic=None, p_value=None, normal_at_5pct=None, reason="fewer than 3 residuals")
+        return NormalityTest(
+            test=None, statistic=None, p_value=None, normal_at_5pct=None, reason="fewer than 3 residuals"
+        )
     if np.ptp(residuals) == 0:
-        return NormalityTest(test=None, statistic=None, p_value=None, normal_at_5pct=None, reason="residuals are constant")
+        return NormalityTest(
+            test=None, statistic=None, p_value=None, normal_at_5pct=None, reason="residuals are constant"
+        )
     if n <= 5000:
         stat, p = sps.shapiro(residuals)
         name = "shapiro_wilk"
@@ -183,7 +212,9 @@ def normality_test(residuals: np.ndarray) -> NormalityTest:
     return NormalityTest(test=name, statistic=float(stat), p_value=float(p), normal_at_5pct=bool(p >= 0.05))
 
 
-def residual_analysis(y_true: Any, y_pred: Any, *, max_points: int = 300, histogram_bins: int = 20) -> ResidualAnalysis:
+def residual_analysis(
+    y_true: Any, y_pred: Any, *, max_points: int = 300, histogram_bins: int = 20
+) -> ResidualAnalysis:
     y_true = np.asarray(y_true, dtype=float)
     y_pred = np.asarray(y_pred, dtype=float)
     if y_true.size == 0:
@@ -226,7 +257,9 @@ class ErrorSlice(BaseModel):
     support: int
     metric: float
     overall: float
-    gap: float = Field(description="slice metric - overall metric, signed so that positive = worse than overall")
+    gap: float = Field(
+        description="slice metric - overall metric, signed so that positive = worse than overall"
+    )
     ci_low: float | None = None
     ci_high: float | None = None
 
@@ -282,7 +315,9 @@ def error_slice_analysis(
     by_feature: dict[str, list[ErrorSlice]] = {}
     below = evaluated = 0
 
-    def add(feature: str, name: str, kind: Literal["numeric_bin", "category", "missing"], mask: np.ndarray) -> None:
+    def add(
+        feature: str, name: str, kind: Literal["numeric_bin", "category", "missing"], mask: np.ndarray
+    ) -> None:
         nonlocal below, evaluated
         support = int(mask.sum())
         if support == 0:
@@ -295,10 +330,22 @@ def error_slice_analysis(
         if metric == "error_rate":
             low, high = wilson_interval(round(float(loss[mask].sum())), support)
         else:
-            half = 1.959963984540054 * float(loss[mask].std(ddof=1)) / np.sqrt(support) if support > 1 else 0.0
+            half = (
+                1.959963984540054 * float(loss[mask].std(ddof=1)) / np.sqrt(support) if support > 1 else 0.0
+            )
             low, high = max(0.0, value - half), value + half
         by_feature.setdefault(feature, []).append(
-            ErrorSlice(feature=feature, slice=name, kind=kind, support=support, metric=value, overall=overall, gap=value - overall, ci_low=low, ci_high=high)
+            ErrorSlice(
+                feature=feature,
+                slice=name,
+                kind=kind,
+                support=support,
+                metric=value,
+                overall=overall,
+                gap=value - overall,
+                ci_low=low,
+                ci_high=high,
+            )
         )
 
     for feature in [f for f in numeric_features if f in X.columns][:max_features]:
@@ -309,8 +356,14 @@ def error_slice_analysis(
             edges = np.unique(np.quantile(observed, np.linspace(0, 1, n_bins + 1)))
             for i in range(edges.size - 1):
                 last = i == edges.size - 2
-                mask = (~missing) & (values >= edges[i]) & ((values <= edges[i + 1]) if last else (values < edges[i + 1]))
-                add(feature, f"[{edges[i]:.4g}, {edges[i + 1]:.4g}{']' if last else ')'}", "numeric_bin", mask)
+                mask = (
+                    (~missing)
+                    & (values >= edges[i])
+                    & ((values <= edges[i + 1]) if last else (values < edges[i + 1]))
+                )
+                add(
+                    feature, f"[{edges[i]:.4g}, {edges[i + 1]:.4g}{']' if last else ')'}", "numeric_bin", mask
+                )
         add(feature, "(missing)", "missing", missing)
     remaining = max(0, max_features - len(by_feature))
     for feature in [f for f in categorical_features if f in X.columns][:remaining]:

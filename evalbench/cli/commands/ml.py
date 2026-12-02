@@ -46,7 +46,9 @@ def _summary_table(comparison: ComparisonResult, results: list[ExperimentResult]
         columns = ["mae", "rmse", "r2"]
     else:
         columns = ["silhouette", "davies_bouldin", "inertia"]
-    table = Table(title=f"{comparison.task_type} on {results[0].dataset.name} — {'all rows' if clustering else 'test split'}")
+    table = Table(
+        title=f"{comparison.task_type} on {results[0].dataset.name} — {'all rows' if clustering else 'test split'}"
+    )
     table.add_column("rank")
     table.add_column("experiment")
     for col in columns:
@@ -69,8 +71,15 @@ def _summary_table(comparison: ComparisonResult, results: list[ExperimentResult]
 
 @app.command("train")
 def train(
-    config: Annotated[Path, typer.Option("--config", "-c", help="YAML experiment (group) config, e.g. examples/ml.yaml")],
-    output_dir: Annotated[Path | None, typer.Option("--output-dir", "-o", help="Write model.joblib, its sidecar and result.json per experiment")] = None,
+    config: Annotated[
+        Path, typer.Option("--config", "-c", help="YAML experiment (group) config, e.g. examples/ml.yaml")
+    ],
+    output_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--output-dir", "-o", help="Write model.joblib, its sidecar and result.json per experiment"
+        ),
+    ] = None,
     as_json: JsonOpt = False,
 ) -> None:
     """Train every algorithm of the config on the same split and compare them on the test set."""
@@ -137,7 +146,9 @@ def train(
 @app.command("datasets")
 def datasets(
     as_json: JsonOpt = False,
-    eda: Annotated[bool, typer.Option("--eda", help="Include the exploratory summary of each dataset (JSON only)")] = False,
+    eda: Annotated[
+        bool, typer.Option("--eda", help="Include the exploratory summary of each dataset (JSON only)")
+    ] = False,
 ) -> None:
     """List the bundled datasets (scikit-learn toy data and the original synthetic churn table)."""
     infos = list_bundled_datasets()
@@ -160,7 +171,9 @@ def datasets(
         )  # fmt: skip
     console.print(table)
     for info in infos:
-        console.print(f"  [bold]{info.name}[/bold]: {info.description} [dim]({info.provenance}; {info.license})[/dim]")
+        console.print(
+            f"  [bold]{info.name}[/bold]: {info.description} [dim]({info.provenance}; {info.license})[/dim]"
+        )
     console.print("Use a CSV instead with `dataset: {path: data.csv, target: <column>}` in the config.")
 
 
@@ -176,5 +189,10 @@ def algorithms(as_json: JsonOpt = False) -> None:
         table.add_column(col)
     for info in infos:
         params = ", ".join(f"{h.name}={h.default}" for h in info.hyperparameters)
-        table.add_row(info.name, ", ".join(info.task_types), "yes" if info.available else f"no ({info.unavailable_reason})", params)
+        table.add_row(
+            info.name,
+            ", ".join(info.task_types),
+            "yes" if info.available else f"no ({info.unavailable_reason})",
+            params,
+        )
     console.print(table)

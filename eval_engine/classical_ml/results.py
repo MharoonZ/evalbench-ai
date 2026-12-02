@@ -47,8 +47,12 @@ class SplitSummary(BaseModel):
     val_size: float
     stratified: bool
     seed: int
-    test_fingerprint: str = Field(description="Hash of dataset content + test row indices; equal => identical test set")
-    class_counts: dict[str, list[int]] = Field(default_factory=dict, description="per split, counts in class order")
+    test_fingerprint: str = Field(
+        description="Hash of dataset content + test row indices; equal => identical test set"
+    )
+    class_counts: dict[str, list[int]] = Field(
+        default_factory=dict, description="per split, counts in class order"
+    )
 
 
 class FoldResult(BaseModel):
@@ -61,7 +65,9 @@ class FoldResult(BaseModel):
 class CVResult(BaseModel):
     folds: int
     stratified: bool
-    fingerprint: str = Field(description="Hash of dataset content + fold assignment; equal => identical folds")
+    fingerprint: str = Field(
+        description="Hash of dataset content + fold assignment; equal => identical folds"
+    )
     metrics_mean: dict[str, float | None]
     metrics_std: dict[str, float | None]
     fold_results: list[FoldResult]
@@ -160,7 +166,9 @@ class ExperimentResult(BaseModel):
     dataset: DatasetSummary
     split: SplitSummary | None = None
     metrics: PhaseMetrics
-    confidence_intervals: dict[str, BootstrapResult] = Field(default_factory=dict, description="Bootstrap CIs of test metrics")
+    confidence_intervals: dict[str, BootstrapResult] = Field(
+        default_factory=dict, description="Bootstrap CIs of test metrics"
+    )
     cv: CVResult | None = None
     search: SearchResult | None = None
     diagnostics: Diagnostics = Field(default_factory=Diagnostics)

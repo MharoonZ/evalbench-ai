@@ -1,7 +1,6 @@
 """Held-out tests for the duration-compound task (never shown to the candidate)."""
 
 import pytest
-
 from textkit.duration import parse_duration
 
 

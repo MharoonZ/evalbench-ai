@@ -82,6 +82,8 @@ def run(
     method: Annotated[str | None, typer.Option(help="Override the method in the config (sft, lora, qlora, dpo)")] = None,
     output_dir: Annotated[Path | None, typer.Option("--output-dir", "-o", help="Override the output directory")] = None,
     seed: Annotated[int | None, typer.Option(help="Override the seed")] = None,
+    epochs: Annotated[float | None, typer.Option(help="Override training.num_epochs")] = None,
+    learning_rate: Annotated[float | None, typer.Option("--learning-rate", "--lr", help="Override training.learning_rate")] = None,
     resume: Annotated[str | None, typer.Option(help="Checkpoint directory or 'latest'")] = None,
     as_json: JsonOpt = False,
 ) -> None:
@@ -95,6 +97,9 @@ def run(
             updates["seed"] = seed
         if output_dir is not None:
             updates["output_dir"] = str(output_dir)
+        training = {k: v for k, v in (("num_epochs", epochs), ("learning_rate", learning_rate)) if v is not None}
+        if training:
+            updates["training"] = {**cfg.training.model_dump(), **training}
         if updates:
             cfg = type(cfg).model_validate({**cfg.model_dump(), **updates})
         if resume is not None:

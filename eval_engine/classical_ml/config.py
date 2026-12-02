@@ -45,7 +45,9 @@ class DatasetSpec(BaseModel):
 
     name: str | None = Field(None, description="Bundled dataset (see `evalbench ml datasets`)")
     path: str | None = Field(None, description="CSV file; relative paths resolve against the config file")
-    artifact_id: str | None = Field(None, description="Uploaded CSV artifact (resolved by the API layer only)")
+    artifact_id: str | None = Field(
+        None, description="Uploaded CSV artifact (resolved by the API layer only)"
+    )
     target: str | None = Field(None, description="Target column of a CSV (omit for clustering)")
     task_type: TaskType | None = Field(None, description="Override the inferred task type of a CSV")
     drop_columns: list[str] = Field(default_factory=list)
@@ -97,9 +99,13 @@ class SearchConfig(BaseModel):
         description="name -> list of candidate values; for random search also {low, high, log?, type?}",
     )
     n_iter: int = Field(10, ge=1, le=200, description="Number of sampled candidates (random search)")
-    strategy: Literal["cv", "validation"] = Field("cv", description="Score candidates by CV or on the validation split")
+    strategy: Literal["cv", "validation"] = Field(
+        "cv", description="Score candidates by CV or on the validation split"
+    )
     scoring: str | None = Field(None, description="Defaults to the task's primary scoring")
-    use_default_grid: bool = Field(False, description="Use the algorithm's built-in grid when param_grid is empty")
+    use_default_grid: bool = Field(
+        False, description="Use the algorithm's built-in grid when param_grid is empty"
+    )
 
 
 class DiagnosticsConfig(BaseModel):

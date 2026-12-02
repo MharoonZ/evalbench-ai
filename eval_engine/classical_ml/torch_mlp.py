@@ -71,7 +71,9 @@ if TORCH_AVAILABLE:
 
         def __init__(self, features: np.ndarray, targets: np.ndarray, *, classification: bool) -> None:
             self.features = torch.as_tensor(np.asarray(features, dtype=np.float32))
-            self.targets = torch.as_tensor(np.asarray(targets), dtype=torch.long if classification else torch.float32)
+            self.targets = torch.as_tensor(
+                np.asarray(targets), dtype=torch.long if classification else torch.float32
+            )
 
         def __len__(self) -> int:
             return int(self.features.shape[0])
@@ -82,7 +84,14 @@ if TORCH_AVAILABLE:
     class MLP(nn.Module):
         """Fully connected network: ``[Linear -> activation -> dropout] * len(hidden) -> Linear``."""
 
-        def __init__(self, n_inputs: int, hidden_sizes: tuple[int, ...], n_outputs: int, activation: str, dropout: float) -> None:
+        def __init__(
+            self,
+            n_inputs: int,
+            hidden_sizes: tuple[int, ...],
+            n_outputs: int,
+            activation: str,
+            dropout: float,
+        ) -> None:
             super().__init__()
             act: dict[str, type[nn.Module]] = {"relu": nn.ReLU, "tanh": nn.Tanh, "gelu": nn.GELU}
             layers: list[nn.Module] = []
@@ -170,7 +179,9 @@ class _TorchMLPBase(BaseEstimator):  # type: ignore[misc]
             stratify = None
             if self._classification and np.bincount(y_encoded).min() >= 2 and n_val >= n_outputs:
                 stratify = y_encoded
-            train_idx, val_idx = train_test_split(np.arange(n), test_size=n_val, random_state=seed, stratify=stratify)
+            train_idx, val_idx = train_test_split(
+                np.arange(n), test_size=n_val, random_state=seed, stratify=stratify
+            )
         has_val = val_idx.size > 0
 
         with _TRAIN_LOCK:
@@ -183,20 +194,32 @@ class _TorchMLPBase(BaseEstimator):  # type: ignore[misc]
                     torch.set_num_threads(1)
                 torch.manual_seed(seed)  # deterministic weight initialisation and dropout masks
                 device = torch.device(device_name)
-                model = MLP(self.n_features_in_, hidden, n_outputs, self.activation, float(self.dropout)).to(device)
+                model = MLP(self.n_features_in_, hidden, n_outputs, self.activation, float(self.dropout)).to(
+                    device
+                )
                 criterion: nn.Module = nn.CrossEntropyLoss() if self._classification else nn.MSELoss()
-                optimizer = torch.optim.Adam(model.parameters(), lr=float(self.learning_rate), weight_decay=float(self.weight_decay))
+                optimizer = torch.optim.Adam(
+                    model.parameters(), lr=float(self.learning_rate), weight_decay=float(self.weight_decay)
+                )
                 scheduler = None
                 if self.lr_scheduler == "plateau" and has_val:
-                    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.5, patience=3)
+                    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+                        optimizer, mode="min", factor=0.5, patience=3
+                    )
 
-                train_ds = ArrayDataset(features[train_idx], y_encoded[train_idx], classification=self._classification)
+                train_ds = ArrayDataset(
+                    features[train_idx], y_encoded[train_idx], classification=self._classification
+                )
                 # A dedicated generator makes the shuffling order a function of the seed alone.
                 loader_rng = torch.Generator().manual_seed(seed)
-                train_loader = DataLoader(train_ds, batch_size=int(self.batch_size), shuffle=True, generator=loader_rng)
+                train_loader = DataLoader(
+                    train_ds, batch_size=int(self.batch_size), shuffle=True, generator=loader_rng
+                )
                 val_loader = None
                 if has_val:
-                    val_ds = ArrayDataset(features[val_idx], y_encoded[val_idx], classification=self._classification)
+                    val_ds = ArrayDataset(
+                        features[val_idx], y_encoded[val_idx], classification=self._classification
+                    )
                     val_loader = DataLoader(val_ds, batch_size=256, shuffle=False)
 
                 history: list[dict[str, Any]] = []
@@ -233,15 +256,24 @@ class _TorchMLPBase(BaseEstimator):  # type: ignore[misc]
                     improved = monitored < best_loss - float(self.min_delta)
                     if improved:
                         best_loss, best_epoch, epochs_without_improvement = monitored, epoch, 0
-                        best_state = copy.deepcopy(model.state_dict())  # in-memory checkpoint of the best model
+                        best_state = copy.deepcopy(
+                            model.state_dict()
+                        )  # in-memory checkpoint of the best model
                         if checkpoint_path is not None:
-                            torch.save({"epoch": epoch, "model_state": best_state, "monitored_loss": monitored}, checkpoint_path)
+                            torch.save(
+                                {"epoch": epoch, "model_state": best_state, "monitored_loss": monitored},
+                                checkpoint_path,
+                            )
                     else:
                         epochs_without_improvement += 1
                     history.append(
                         {
-                            "epoch": epoch, "train_loss": train_loss, "val_loss": val_loss, "val_metric": val_metric,
-                            "lr": lr, "is_best": improved,
+                            "epoch": epoch,
+                            "train_loss": train_loss,
+                            "val_loss": val_loss,
+                            "val_metric": val_metric,
+                            "lr": lr,
+                            "is_best": improved,
                         }  # fmt: skip
                     )
                     if scheduler is not None and val_loss is not None:

@@ -156,20 +156,32 @@ def make_split(
     indices = np.arange(n_rows)
     labels = y if stratify and y is not None else None
     try:
-        dev, test = train_test_split(indices, test_size=test_size, random_state=seed, shuffle=True, stratify=labels)
+        dev, test = train_test_split(
+            indices, test_size=test_size, random_state=seed, shuffle=True, stratify=labels
+        )
         if val_size > 0:
             relative = val_size / (1.0 - test_size)
             train, val = train_test_split(
-                dev, test_size=relative, random_state=seed, shuffle=True, stratify=None if labels is None else labels[dev]
+                dev,
+                test_size=relative,
+                random_state=seed,
+                shuffle=True,
+                stratify=None if labels is None else labels[dev],
             )
         else:
             train, val = dev, np.array([], dtype=int)
     except ValueError as exc:
-        raise DatasetError(f"cannot split the dataset ({n_rows} rows) with test_size={test_size}, val_size={val_size}: {exc}") from exc
-    return DataSplit(train=np.sort(train), validation=np.sort(val), test=np.sort(test), stratified=labels is not None)
+        raise DatasetError(
+            f"cannot split the dataset ({n_rows} rows) with test_size={test_size}, val_size={val_size}: {exc}"
+        ) from exc
+    return DataSplit(
+        train=np.sort(train), validation=np.sort(val), test=np.sort(test), stratified=labels is not None
+    )
 
 
-def _predict(pipeline: Pipeline, X: pd.DataFrame, task_type: TaskType, n_classes: int) -> tuple[np.ndarray, np.ndarray | None]:
+def _predict(
+    pipeline: Pipeline, X: pd.DataFrame, task_type: TaskType, n_classes: int
+) -> tuple[np.ndarray, np.ndarray | None]:
     """Predictions and, for classifiers, an ``(n, n_classes)`` probability matrix aligned to class codes
     (a class the model never saw gets probability 0)."""
     pred = np.asarray(pipeline.predict(X))
@@ -182,7 +194,11 @@ def _predict(pipeline: Pipeline, X: pd.DataFrame, task_type: TaskType, n_classes
 
 
 def evaluate_predictions(
-    task_type: TaskType, y_true: np.ndarray, pred: np.ndarray, proba: np.ndarray | None, class_names: list[str]
+    task_type: TaskType,
+    y_true: np.ndarray,
+    pred: np.ndarray,
+    proba: np.ndarray | None,
+    class_names: list[str],
 ) -> ClassificationMetrics | RegressionMetrics:
     if task_type == "classification":
         return classification_metrics(y_true, pred, proba, class_names)
@@ -226,20 +242,35 @@ def build_search_space(algorithm: str, search: SearchConfig) -> dict[str, Any]:
     if not grid and search.use_default_grid:
         grid = dict(info.default_search_grid)
     if not grid:
-        raise MLConfigError(f"search.method={search.method} needs a non-empty param_grid (or use_default_grid: true) for {algorithm}")
+        raise MLConfigError(
+            f"search.method={search.method} needs a non-empty param_grid (or use_default_grid: true) for {algorithm}"
+        )
     specs = {h.name: h for h in info.hyperparameters}
     unknown = sorted(set(grid) - set(specs))
     if unknown:
-        raise MLConfigError(f"search.param_grid has unknown hyperparameter(s) for {algorithm}: {unknown}; tunable: {sorted(specs)}")
+        raise MLConfigError(
+            f"search.param_grid has unknown hyperparameter(s) for {algorithm}: {unknown}; tunable: {sorted(specs)}"
+        )
     space: dict[str, Any] = {}
     for name, candidates in grid.items():
         spec = specs[name]
         if isinstance(candidates, dict):
             if search.method != "random":
-                raise MLConfigError(f"search.param_grid.{name}: ranges ({{low, high}}) are only valid for random search")
-            if spec.type not in ("int", "float") or set(candidates) - {"low", "high", "log"} or not {"low", "high"} <= set(candidates):
-                raise MLConfigError(f"search.param_grid.{name}: a range needs numeric `low` and `high` (optional `log`) on a numeric hyperparameter")
-            low, high = _coerce(spec, candidates["low"], algorithm), _coerce(spec, candidates["high"], algorithm)
+                raise MLConfigError(
+                    f"search.param_grid.{name}: ranges ({{low, high}}) are only valid for random search"
+                )
+            if (
+                spec.type not in ("int", "float")
+                or set(candidates) - {"low", "high", "log"}
+                or not {"low", "high"} <= set(candidates)
+            ):
+                raise MLConfigError(
+                    f"search.param_grid.{name}: a range needs numeric `low` and `high` (optional `log`) on a numeric hyperparameter"
+                )
+            low, high = (
+                _coerce(spec, candidates["low"], algorithm),
+                _coerce(spec, candidates["high"], algorithm),
+            )
             if not low < high:
                 raise MLConfigError(f"search.param_grid.{name}: low must be smaller than high")
             if spec.type == "int":
@@ -257,7 +288,9 @@ def build_search_space(algorithm: str, search: SearchConfig) -> dict[str, Any]:
     if search.method == "grid":
         size = len(ParameterGrid(space))
         if size > MAX_SEARCH_CANDIDATES:
-            raise MLConfigError(f"the grid has {size} combinations (max {MAX_SEARCH_CANDIDATES}); shrink it or use random search")
+            raise MLConfigError(
+                f"the grid has {size} combinations (max {MAX_SEARCH_CANDIDATES}); shrink it or use random search"
+            )
     return space
 
 
@@ -265,7 +298,9 @@ def _resolve_scoring(task_type: TaskType, scoring: str | None) -> str:
     if scoring is None:
         return DEFAULT_SCORING[task_type]
     if scoring not in ALLOWED_SCORING[task_type]:
-        raise MLConfigError(f"scoring '{scoring}' is not supported for {task_type}; use one of {list(ALLOWED_SCORING[task_type])}")
+        raise MLConfigError(
+            f"scoring '{scoring}' is not supported for {task_type}; use one of {list(ALLOWED_SCORING[task_type])}"
+        )
     return scoring
 
 
@@ -287,7 +322,13 @@ def run_search(
     test split. ``refit`` is disabled; the caller refits with the winning parameters.
     """
     space = {f"{MODEL_STEP}__{k}": v for k, v in build_search_space(algorithm, search).items()}
-    common: dict[str, Any] = {"scoring": scoring, "cv": splits, "refit": False, "n_jobs": 1, "error_score": np.nan}
+    common: dict[str, Any] = {
+        "scoring": scoring,
+        "cv": splits,
+        "refit": False,
+        "n_jobs": 1,
+        "error_score": np.nan,
+    }
     searcher: Any
     if search.method == "grid":
         searcher = GridSearchCV(pipeline, space, **common)
@@ -301,7 +342,9 @@ def run_search(
     stds = np.asarray(res["std_test_score"], dtype=float)
     ok = np.isfinite(means)
     if not ok.any():
-        raise MLConfigError(f"every hyperparameter candidate failed to fit or score for {algorithm}; check the search space")
+        raise MLConfigError(
+            f"every hyperparameter candidate failed to fit or score for {algorithm}; check the search space"
+        )
     order = np.argsort(-np.where(ok, means, -np.inf), kind="stable")
     rank_of = {int(idx): rank + 1 for rank, idx in enumerate(order) if ok[idx]}
     candidates = [
@@ -330,13 +373,17 @@ def run_search(
 # ----------------------------------------------------------------------------------------- cross-validation
 
 
-def cv_splits(y_dev: np.ndarray, task_type: TaskType, folds: int, seed: int, stratify: bool) -> tuple[list[tuple[np.ndarray, np.ndarray]], bool]:
+def cv_splits(
+    y_dev: np.ndarray, task_type: TaskType, folds: int, seed: int, stratify: bool
+) -> tuple[list[tuple[np.ndarray, np.ndarray]], bool]:
     """Seeded k-fold assignment over development positions (stratified for classification)."""
     positions = np.arange(y_dev.size)
     if task_type == "classification" and stratify:
         splitter = StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed)
         return [(tr, te) for tr, te in splitter.split(positions, y_dev)], True
-    return [(tr, te) for tr, te in KFold(n_splits=folds, shuffle=True, random_state=seed).split(positions)], False
+    return [
+        (tr, te) for tr, te in KFold(n_splits=folds, shuffle=True, random_state=seed).split(positions)
+    ], False
 
 
 def cross_validate_pipeline(
@@ -360,7 +407,14 @@ def cross_validate_pipeline(
         model = _fit(clone(pipeline), X_dev.iloc[train_pos], y_dev[train_pos])
         pred, proba = _predict(model, X_dev.iloc[test_pos], task_type, len(class_names))
         scalars = evaluate_predictions(task_type, y_dev[test_pos], pred, proba, class_names).scalars()
-        fold_results.append(FoldResult(fold=i, n_train=int(train_pos.size), n_test=int(test_pos.size), metrics={k: scalars[k] for k in keys}))
+        fold_results.append(
+            FoldResult(
+                fold=i,
+                n_train=int(train_pos.size),
+                n_test=int(test_pos.size),
+                metrics={k: scalars[k] for k in keys},
+            )
+        )
     mean: dict[str, float | None] = {}
     std: dict[str, float | None] = {}
     for key in keys:
@@ -370,7 +424,14 @@ def cross_validate_pipeline(
         else:
             arr = np.asarray(values, dtype=float)
             mean[key], std[key] = float(arr.mean()), float(arr.std(ddof=1)) if arr.size > 1 else 0.0
-    return CVResult(folds=len(splits), stratified=stratified, fingerprint=fingerprint, metrics_mean=mean, metrics_std=std, fold_results=fold_results)
+    return CVResult(
+        folds=len(splits),
+        stratified=stratified,
+        fingerprint=fingerprint,
+        metrics_mean=mean,
+        metrics_std=std,
+        fold_results=fold_results,
+    )
 
 
 # ------------------------------------------------------------------------------------------- experiment
@@ -384,7 +445,13 @@ def _dataset_summary(ds: TabularDataset, fingerprint: str) -> DatasetSummary:
     )  # fmt: skip
 
 
-def _metadata(config: ExperimentConfig, ds: TabularDataset, task_type: TaskType, params: dict[str, Any], fingerprint: str) -> ModelMetadata:
+def _metadata(
+    config: ExperimentConfig,
+    ds: TabularDataset,
+    task_type: TaskType,
+    params: dict[str, Any],
+    fingerprint: str,
+) -> ModelMetadata:
     return ModelMetadata(
         experiment_name=config.name, algorithm=config.algorithm, task_type=task_type,
         torch_version=_version("torch") if config.algorithm == "mlp" else None, feature_names=ds.feature_names,
@@ -412,9 +479,13 @@ def train_experiment(
     if wants_clustering:
         if "clustering" not in info.task_types:
             raise MLConfigError(f"algorithm '{config.algorithm}' cannot be used for clustering")
-        return _train_clustering(config, ds.as_clustering() if ds.task_type != "clustering" else ds, include_eda=include_eda)
+        return _train_clustering(
+            config, ds.as_clustering() if ds.task_type != "clustering" else ds, include_eda=include_eda
+        )
     if ds.task_type == "clustering" or ds.y is None:
-        raise MLConfigError(f"algorithm '{config.algorithm}' is supervised but the dataset has no target column")
+        raise MLConfigError(
+            f"algorithm '{config.algorithm}' is supervised but the dataset has no target column"
+        )
     return _train_supervised(config, ds, should_cancel=should_cancel, include_eda=include_eda)
 
 
@@ -424,7 +495,11 @@ def _check_cancel(should_cancel: Callable[[], bool] | None, phase: str) -> None:
 
 
 def _train_supervised(
-    config: ExperimentConfig, ds: TabularDataset, *, should_cancel: Callable[[], bool] | None, include_eda: bool
+    config: ExperimentConfig,
+    ds: TabularDataset,
+    *,
+    should_cancel: Callable[[], bool] | None,
+    include_eda: bool,
 ) -> TrainedExperiment:
     task_type: TaskType = ds.task_type
     assert ds.y is not None
@@ -440,13 +515,22 @@ def _train_supervised(
     fingerprint = ds.fingerprint()
 
     def pipeline_for(params: dict[str, Any]) -> Pipeline:
-        return build_pipeline(config.algorithm, task_type, ds.numeric_features, ds.categorical_features, params, seed)
+        return build_pipeline(
+            config.algorithm, task_type, ds.numeric_features, ds.categorical_features, params, seed
+        )
 
     pipeline_for(config.params)  # fail fast on bad parameters / unavailable dependencies before any work
 
     # ---- 1. split
     stratify = config.split.stratify and task_type == "classification"
-    split = make_split(ds.n_rows, y, test_size=config.split.test_size, val_size=config.split.val_size, stratify=stratify, seed=seed)
+    split = make_split(
+        ds.n_rows,
+        y,
+        test_size=config.split.test_size,
+        val_size=config.split.val_size,
+        stratify=stratify,
+        seed=seed,
+    )
     dev = split.development
     X_dev, y_dev = X.iloc[dev], y[dev]
     X_test, y_test = X.iloc[split.test], y[split.test]
@@ -459,7 +543,9 @@ def _train_supervised(
             for name, idx in (("train", split.train), ("validation", split.validation), ("test", split.test))
         }
         if np.bincount(y[split.train], minlength=k).min() == 0:
-            raise DatasetError("a class has no samples in the training split; the dataset is too small for this split (enable stratify or lower test_size / val_size)")
+            raise DatasetError(
+                "a class has no samples in the training split; the dataset is too small for this split (enable stratify or lower test_size / val_size)"
+            )
     split_summary = SplitSummary(
         n_train=n_train, n_validation=int(split.validation.size), n_development=int(dev.size), n_test=int(split.test.size),
         test_size=config.split.test_size, val_size=config.split.val_size, stratified=split.stratified, seed=seed,
@@ -471,7 +557,9 @@ def _train_supervised(
     if folds and task_type == "classification" and stratify:
         smallest = int(np.bincount(y_dev, minlength=k).min())
         if smallest < folds:
-            warns.append(f"cv_folds_reduced: the smallest class has {smallest} development samples; using {max(smallest, 0)} folds instead of {folds}")
+            warns.append(
+                f"cv_folds_reduced: the smallest class has {smallest} development samples; using {max(smallest, 0)} folds instead of {folds}"
+            )
             folds = smallest if smallest >= 2 else 0
     if folds and dev.size < 2 * folds:
         warns.append(f"cv_disabled: {dev.size} development rows are too few for {folds}-fold CV")
@@ -490,11 +578,15 @@ def _train_supervised(
         started = time.perf_counter()
         if config.search.strategy == "cv":
             if not splits:
-                raise MLConfigError("search.strategy=cv needs cross-validation (cv.folds >= 2 and enough data); use strategy: validation instead")
+                raise MLConfigError(
+                    "search.strategy=cv needs cross-validation (cv.folds >= 2 and enough data); use strategy: validation instead"
+                )
             search_splits = splits
         else:
             if val_pos.size == 0:
-                raise MLConfigError("search.strategy=validation needs a validation split (split.val_size > 0)")
+                raise MLConfigError(
+                    "search.strategy=validation needs a validation split (split.val_size > 0)"
+                )
             search_splits = [(train_pos, val_pos)]
         search_result = run_search(
             pipeline_for(config.params), X_dev, y_dev, algorithm=config.algorithm, search=config.search, scoring=scoring,
@@ -528,7 +620,9 @@ def _train_supervised(
         validation_metrics = evaluate_predictions(task_type, y_dev[val_pos], pred, proba, ds.class_names)
         timing["validation"] = time.perf_counter() - started
         if search_result is not None and search_result.strategy == "validation":
-            notes.append("Hyperparameters were selected on the validation split, so the validation metrics are optimistically biased.")
+            notes.append(
+                "Hyperparameters were selected on the validation split, so the validation metrics are optimistically biased."
+            )
     else:
         notes.append("No validation split (split.val_size = 0): validation metrics are not available.")
 
@@ -544,11 +638,21 @@ def _train_supervised(
 
     boot = config.bootstrap
     if task_type == "classification":
-        cis = classification_cis(y_test, test_pred, test_proba, k, confidence=boot.confidence, n_resamples=boot.n_resamples, seed=seed)
+        cis = classification_cis(
+            y_test,
+            test_pred,
+            test_proba,
+            k,
+            confidence=boot.confidence,
+            n_resamples=boot.n_resamples,
+            seed=seed,
+        )
         losses = (test_pred != y_test).astype(float)
         loss_name = "zero_one_error"
     else:
-        cis = regression_cis(y_test, test_pred, confidence=boot.confidence, n_resamples=boot.n_resamples, seed=seed)
+        cis = regression_cis(
+            y_test, test_pred, confidence=boot.confidence, n_resamples=boot.n_resamples, seed=seed
+        )
         losses = np.abs(test_pred - y_test)
         loss_name = "absolute_error"
     if y_test.size <= MAX_STORED_PREDICTIONS:
@@ -572,13 +676,26 @@ def _train_supervised(
             reason = "the model does not produce probability estimates"
             diagnostics.unavailable.update({"roc_curves": reason, "pr_curves": reason, "calibration": reason})
         else:
-            diagnostics.roc_curves, diagnostics.pr_curves = roc_pr_curves(y_test, test_proba, ds.class_names, max_points=diag_cfg.max_curve_points)
+            diagnostics.roc_curves, diagnostics.pr_curves = roc_pr_curves(
+                y_test, test_proba, ds.class_names, max_points=diag_cfg.max_curve_points
+            )
             diagnostics.calibration.append(
-                calibration_curve(test_proba.max(axis=1), test_proba.argmax(axis=1) == y_test, n_bins=diag_cfg.calibration_bins, kind="top_label")
+                calibration_curve(
+                    test_proba.max(axis=1),
+                    test_proba.argmax(axis=1) == y_test,
+                    n_bins=diag_cfg.calibration_bins,
+                    kind="top_label",
+                )
             )
             if k == 2:
                 diagnostics.calibration.append(
-                    calibration_curve(test_proba[:, 1], y_test == 1, n_bins=diag_cfg.calibration_bins, kind="positive_class", label=ds.class_names[1])
+                    calibration_curve(
+                        test_proba[:, 1],
+                        y_test == 1,
+                        n_bins=diag_cfg.calibration_bins,
+                        kind="positive_class",
+                        label=ds.class_names[1],
+                    )
                 )
     else:
         diagnostics.residuals = residual_analysis(y_test, test_pred, max_points=diag_cfg.max_curve_points)
@@ -589,21 +706,40 @@ def _train_supervised(
         )  # fmt: skip
     if diag_cfg.learning_curve:
         _check_cancel(should_cancel, "the learning curve")
-        diagnostics.learning_curve = _learning_curve(pipeline, X_dev, y_dev, task_type, scoring, diag_cfg.learning_curve_points, diag_cfg.learning_curve_folds, seed, stratify)
+        diagnostics.learning_curve = _learning_curve(
+            pipeline,
+            X_dev,
+            y_dev,
+            task_type,
+            scoring,
+            diag_cfg.learning_curve_points,
+            diag_cfg.learning_curve_folds,
+            seed,
+            stratify,
+        )
         if diagnostics.learning_curve is None:
-            diagnostics.unavailable["learning_curve"] = "the development set is too small for the requested learning-curve folds"
+            diagnostics.unavailable["learning_curve"] = (
+                "the development set is too small for the requested learning-curve folds"
+            )
     timing["diagnostics"] = time.perf_counter() - started
 
     # ---- feature importance
     started = time.perf_counter()
     kind, native, native_reason, truncated = native_importance(model)
-    importance = FeatureImportance(native_kind=kind, native=native, native_unavailable_reason=native_reason, truncated=truncated)  # type: ignore[arg-type]
+    importance = FeatureImportance(
+        native_kind=kind, native=native, native_unavailable_reason=native_reason, truncated=truncated
+    )  # type: ignore[arg-type]
     if diag_cfg.permutation_importance:
         _check_cancel(should_cancel, "permutation importance")
         importance.permutation_scoring = DEFAULT_SCORING[task_type]
         importance.permutation_repeats = diag_cfg.permutation_repeats
         importance.permutation = permutation_feature_importance(
-            model, X_test, y_test, scoring=DEFAULT_SCORING[task_type], n_repeats=diag_cfg.permutation_repeats, seed=seed
+            model,
+            X_test,
+            y_test,
+            scoring=DEFAULT_SCORING[task_type],
+            n_repeats=diag_cfg.permutation_repeats,
+            seed=seed,
         )
     else:
         importance.permutation_unavailable_reason = "disabled in the experiment config"
@@ -620,7 +756,9 @@ def _train_supervised(
             "(and never overlaps) the validation and test splits reported here."
         )
     if config.algorithm == "svm" and task_type == "classification":
-        notes.append("SVM probabilities come from Platt scaling fitted on out-of-fold decision values (internal 5-fold CV of the training rows).")
+        notes.append(
+            "SVM probabilities come from Platt scaling fitted on out-of-fold decision values (internal 5-fold CV of the training rows)."
+        )
 
     metadata = _metadata(config, ds, task_type, final_params, fingerprint)
     result = ExperimentResult(
@@ -667,7 +805,9 @@ def _learning_curve(
     )  # fmt: skip
 
 
-def _train_clustering(config: ExperimentConfig, ds: TabularDataset, *, include_eda: bool) -> TrainedExperiment:
+def _train_clustering(
+    config: ExperimentConfig, ds: TabularDataset, *, include_eda: bool
+) -> TrainedExperiment:
     """Unsupervised path: fit preprocessing + k-means on all rows and report internal validity indices.
 
     There is no held-out split because there is no label to generalize to; the indices describe the
@@ -675,7 +815,9 @@ def _train_clustering(config: ExperimentConfig, ds: TabularDataset, *, include_e
     adjusted Rand index and never during fitting.
     """
     if config.search.method != "none":
-        raise MLConfigError("hyperparameter search is not supported for clustering; see diagnostics.cluster_scan for the k sweep")
+        raise MLConfigError(
+            "hyperparameter search is not supported for clustering; see diagnostics.cluster_scan for the k sweep"
+        )
     seed = config.seed
     fingerprint = ds.fingerprint()
     started = time.perf_counter()
@@ -684,12 +826,16 @@ def _train_clustering(config: ExperimentConfig, ds: TabularDataset, *, include_e
     n_clusters = int(final_params["n_clusters"])
     if n_clusters >= ds.n_rows:
         raise MLConfigError(f"n_clusters={n_clusters} must be smaller than the number of rows ({ds.n_rows})")
-    pipeline = build_pipeline(config.algorithm, "clustering", ds.numeric_features, ds.categorical_features, params, seed)
+    pipeline = build_pipeline(
+        config.algorithm, "clustering", ds.numeric_features, ds.categorical_features, params, seed
+    )
     pipeline.fit(ds.X)
     estimator: KMeans = pipeline.named_steps[MODEL_STEP]
     features = np.asarray(pipeline.named_steps[PREPROCESS_STEP].transform(ds.X), dtype=float)
     assignments = np.asarray(estimator.labels_, dtype=int)
-    metrics = clustering_metrics(features, assignments, inertia=float(estimator.inertia_), reference_labels=ds.y, seed=seed)
+    metrics = clustering_metrics(
+        features, assignments, inertia=float(estimator.inertia_), reference_labels=ds.y, seed=seed
+    )
     timing = {"final_fit": time.perf_counter() - started}
 
     started = time.perf_counter()
@@ -700,9 +846,17 @@ def _train_clustering(config: ExperimentConfig, ds: TabularDataset, *, include_e
             scan_metrics, inertia = metrics, float(estimator.inertia_)
         else:
             scan = KMeans(n_clusters=k, n_init=n_init, random_state=seed).fit(features)
-            scan_metrics, inertia = clustering_metrics(features, scan.labels_, seed=seed), float(scan.inertia_)
+            scan_metrics, inertia = (
+                clustering_metrics(features, scan.labels_, seed=seed),
+                float(scan.inertia_),
+            )
         diagnostics.cluster_scan.append(
-            ClusterScanPoint(n_clusters=k, inertia=inertia, silhouette=scan_metrics.silhouette, davies_bouldin=scan_metrics.davies_bouldin)
+            ClusterScanPoint(
+                n_clusters=k,
+                inertia=inertia,
+                silhouette=scan_metrics.silhouette,
+                davies_bouldin=scan_metrics.davies_bouldin,
+            )
         )
     if features.shape[1] >= 2:
         pca = PCA(n_components=2, random_state=seed).fit(features)

@@ -46,7 +46,7 @@ from eval_engine.agents.results import (
     SuiteResult,
 )
 from eval_engine.agents.sandbox import ResourceLimits, ResourceUsage
-from eval_engine.agents.spec import Constraint, CodingTaskSpec, ScoreWeights
+from eval_engine.agents.spec import CodingTaskSpec, Constraint, ScoreWeights
 
 STATIC_WEIGHT = 0.6
 SIZE_WEIGHT = 0.4

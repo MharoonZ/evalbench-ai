@@ -1,7 +1,7 @@
 # Fine-tuning laboratory - the tiny synthetic CPU demonstration (offline, no GPU, no downloads).
 #   evalbench finetune run --config examples/finetune.yaml
-#   evalbench finetune run --config examples/finetune.yaml --method lora
-#   evalbench finetune run --config examples/finetune.yaml --method dpo
+#   evalbench finetune run --config examples/finetune.yaml --method lora --epochs 8 --lr 0.005
+#   evalbench finetune run --config examples/finetune.yaml --method dpo --epochs 2 --lr 0.001
 #
 # This trains a randomly initialised ~350k-parameter GPT-2-style model on the invented "warehouse ticket"
 # task in benchmarks/finetune. It demonstrates that the pipeline works, NOT model quality.

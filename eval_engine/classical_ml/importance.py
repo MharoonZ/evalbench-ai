@@ -17,7 +17,9 @@ class NativeImportance(BaseModel):
     feature: str = Field(description="Column after preprocessing (one-hot columns are `column=value`)")
     source_feature: str
     importance: float = Field(description="Tree importance, or mean |coefficient| over classes")
-    signed: float | None = Field(None, description="Signed coefficient (binary classification / regression only)")
+    signed: float | None = Field(
+        None, description="Signed coefficient (binary classification / regression only)"
+    )
 
 
 class PermutationImportance(BaseModel):
@@ -40,7 +42,9 @@ class FeatureImportance(BaseModel):
     truncated: int = 0
 
 
-def native_importance(pipeline: Pipeline, *, top_k: int = 60) -> tuple[str | None, list[NativeImportance], str | None, int]:
+def native_importance(
+    pipeline: Pipeline, *, top_k: int = 60
+) -> tuple[str | None, list[NativeImportance], str | None, int]:
     """Importances the fitted estimator exposes itself.
 
     Coefficients are comparable across features because every numeric column is standardized and every
@@ -69,7 +73,9 @@ def native_importance(pipeline: Pipeline, *, top_k: int = 60) -> tuple[str | Non
     order = np.argsort(-values, kind="stable")
     items = [
         NativeImportance(
-            feature=names[i][0], source_feature=names[i][1], importance=float(values[i]),
+            feature=names[i][0],
+            source_feature=names[i][1],
+            importance=float(values[i]),
             signed=float(signed[i]) if signed is not None else None,
         )  # fmt: skip
         for i in order[:top_k]
@@ -78,13 +84,26 @@ def native_importance(pipeline: Pipeline, *, top_k: int = 60) -> tuple[str | Non
 
 
 def permutation_feature_importance(
-    pipeline: Pipeline, X: pd.DataFrame, y: Any, *, scoring: str, n_repeats: int = 5, seed: int = 0, top_k: int = 60
+    pipeline: Pipeline,
+    X: pd.DataFrame,
+    y: Any,
+    *,
+    scoring: str,
+    n_repeats: int = 5,
+    seed: int = 0,
+    top_k: int = 60,
 ) -> list[PermutationImportance]:
     """Shuffle one *input* column at a time (before preprocessing, so a categorical feature is permuted
     as a whole rather than one dummy at a time) and record the mean drop in ``scoring``."""
-    result = sk_permutation_importance(pipeline, X, y, scoring=scoring, n_repeats=n_repeats, random_state=seed, n_jobs=1)
+    result = sk_permutation_importance(
+        pipeline, X, y, scoring=scoring, n_repeats=n_repeats, random_state=seed, n_jobs=1
+    )
     order = np.argsort(-result.importances_mean, kind="stable")[:top_k]
     return [
-        PermutationImportance(feature=str(X.columns[i]), mean=float(result.importances_mean[i]), std=float(result.importances_std[i]))
+        PermutationImportance(
+            feature=str(X.columns[i]),
+            mean=float(result.importances_mean[i]),
+            std=float(result.importances_std[i]),
+        )
         for i in order
     ]

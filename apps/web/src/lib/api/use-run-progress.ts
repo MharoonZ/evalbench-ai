@@ -30,7 +30,6 @@ export function useRunProgress(runId: string, active: boolean): { progress: RunP
     const finish = () => {
       if (finished.current) return;
       finished.current = true;
-      setTransport("idle");
       void qc.invalidateQueries({ queryKey: ["runs"] });
       void qc.invalidateQueries({ queryKey: ["overview"] });
       void qc.invalidateQueries({ queryKey: ["reports"] });
@@ -52,11 +51,11 @@ export function useRunProgress(runId: string, active: boolean): { progress: RunP
       if (!finished.current && !controller.signal.aborted) timer = window.setTimeout(poll, 1500);
     };
 
-    setTransport("sse");
     readEventStream(
       `/runs/${runId}/events`,
       (msg) => {
         if (msg.event !== "progress" && msg.event !== "done") return;
+        setTransport("sse");
         try {
           apply(JSON.parse(msg.data) as RunProgress);
         } catch {
@@ -79,7 +78,7 @@ export function useRunProgress(runId: string, active: boolean): { progress: RunP
     };
   }, [runId, active, qc]);
 
-  return { progress: active || progress?.terminal ? progress : null, transport };
+  return { progress: active || progress?.terminal ? progress : null, transport: active ? transport : "idle" };
 }
 
 export { qk };

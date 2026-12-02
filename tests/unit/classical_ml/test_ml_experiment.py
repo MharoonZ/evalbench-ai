@@ -30,14 +30,18 @@ from eval_engine.classical_ml import (
     save_model,
     train_experiment,
 )
-from eval_engine.classical_ml.experiment import build_search_space
 from eval_engine.classical_ml.config import SearchConfig
+from eval_engine.classical_ml.experiment import build_search_space
 
 REPO = Path(__file__).resolve().parents[3]
 
 
 def test_classification_experiment_produces_complete_results(fast_config: Any) -> None:
-    config = fast_config("logistic_regression", "breast_cancer", diagnostics={"learning_curve": True, "learning_curve_points": 3, "permutation_repeats": 2})
+    config = fast_config(
+        "logistic_regression",
+        "breast_cancer",
+        diagnostics={"learning_curve": True, "learning_curve_points": 3, "permutation_repeats": 2},
+    )
     result = run_experiment(config)
     assert result.task_type == "classification" and result.primary_metric == "f1_macro"
     assert (result.split.n_train, result.split.n_validation, result.split.n_test) == (341, 114, 114)
@@ -68,8 +72,13 @@ def test_classification_experiment_produces_complete_results(fast_config: Any) -
     assert len(d.roc_curves) == 1 and d.roc_curves[0].area == pytest.approx(test.roc_auc)
     assert [c.kind for c in d.calibration] == ["top_label", "positive_class"]
     assert 0 <= d.calibration[0].ece <= 1 and sum(b.count for b in d.calibration[0].bins) == 114
-    assert d.learning_curve.train_sizes == sorted(d.learning_curve.train_sizes) and len(d.learning_curve.validation_mean) == 3
-    assert d.error_slices.metric == "error_rate" and d.error_slices.overall == pytest.approx(1 - test.accuracy)
+    assert (
+        d.learning_curve.train_sizes == sorted(d.learning_curve.train_sizes)
+        and len(d.learning_curve.validation_mean) == 3
+    )
+    assert d.error_slices.metric == "error_rate" and d.error_slices.overall == pytest.approx(
+        1 - test.accuracy
+    )
     assert d.residuals is None
 
     fi = result.feature_importance
@@ -81,7 +90,9 @@ def test_classification_experiment_produces_complete_results(fast_config: Any) -
     assert np.mean(result.test_predictions.loss) == pytest.approx(1 - test.accuracy)
     assert result.eda.n_rows == 569 and result.model.sklearn_version
     flat = result.flat_metrics()
-    assert flat["test_accuracy"] == test.accuracy and "cv_f1_macro_mean" in flat and "validation_roc_auc" in flat
+    assert (
+        flat["test_accuracy"] == test.accuracy and "cv_f1_macro_mean" in flat and "validation_roc_auc" in flat
+    )
     # the stored payload round-trips and stays small
     payload = result.model_dump_json()
     assert len(payload) < 200_000
@@ -95,7 +106,11 @@ def test_same_seed_gives_identical_results_and_another_seed_differs(fast_config:
         )  # fmt: skip
         return run_experiment(config).deterministic_view()
 
-    forest = ("random_forest", {"n_estimators": 15}, {"max_depth": [2, 4, None], "min_samples_leaf": {"low": 1, "high": 8}})
+    forest = (
+        "random_forest",
+        {"n_estimators": 15},
+        {"max_depth": [2, 4, None], "min_samples_leaf": {"low": 1, "high": 8}},
+    )
     logistic = ("logistic_regression", {}, {"C": {"low": 0.01, "high": 10.0}})
     for algorithm, params, grid in (forest, logistic):
         first, second = run(algorithm, 11, params, grid), run(algorithm, 11, params, grid)
@@ -111,7 +126,12 @@ def test_same_seed_gives_identical_results_and_another_seed_differs(fast_config:
 @pytest.mark.torch
 def test_mlp_runs_in_the_same_framework_and_is_reproducible(fast_config: Any) -> None:
     pytest.importorskip("torch")
-    config = fast_config("mlp", "iris", cv={"folds": 0}, params={"hidden_sizes": [16], "max_epochs": 30, "patience": 5, "learning_rate": 0.02})
+    config = fast_config(
+        "mlp",
+        "iris",
+        cv={"folds": 0},
+        params={"hidden_sizes": [16], "max_epochs": 30, "patience": 5, "learning_rate": 0.02},
+    )
     first = run_experiment(config)
     second = run_experiment(config)
     assert first.deterministic_view() == second.deterministic_view()
@@ -120,22 +140,31 @@ def test_mlp_runs_in_the_same_framework_and_is_reproducible(fast_config: Any) ->
     assert first.training_summary["best_epoch"] <= first.training_summary["epochs_run"] <= 30
     assert any(h.is_best for h in first.training_history)
     assert first.model.torch_version is not None
-    assert first.feature_importance.native_kind is None and "neither" in first.feature_importance.native_unavailable_reason
+    assert (
+        first.feature_importance.native_kind is None
+        and "neither" in first.feature_importance.native_unavailable_reason
+    )
     assert len(first.feature_importance.permutation) == 4
     assert any("early stopping" in n for n in first.notes)
 
 
 def test_regression_experiment(fast_config: Any) -> None:
-    result = run_experiment(fast_config("ridge", "diabetes", search={"method": "grid", "use_default_grid": True}))
+    result = run_experiment(
+        fast_config("ridge", "diabetes", search={"method": "grid", "use_default_grid": True})
+    )
     test = result.metrics.test
     assert result.task_type == "regression" and result.primary_metric == "rmse"
     assert 0.3 < test.r2 < 0.7 and test.rmse == pytest.approx(np.sqrt(test.mse))
     assert set(result.confidence_intervals) == {"mae", "rmse", "r2"}
-    assert result.confidence_intervals["rmse"].ci_low < test.rmse < result.confidence_intervals["rmse"].ci_high
+    assert (
+        result.confidence_intervals["rmse"].ci_low < test.rmse < result.confidence_intervals["rmse"].ci_high
+    )
     assert result.split.stratified is False and result.split.class_counts == {}
     residuals = result.diagnostics.residuals
     assert residuals.n == test.n and residuals.normality.test == "shapiro_wilk"
-    assert residuals.mean == pytest.approx(np.mean(np.array(result.test_predictions.y_true) - np.array(result.test_predictions.y_pred)))
+    assert residuals.mean == pytest.approx(
+        np.mean(np.array(result.test_predictions.y_true) - np.array(result.test_predictions.y_pred))
+    )
     assert result.diagnostics.roc_curves == [] and result.diagnostics.calibration == []
     assert result.diagnostics.error_slices.metric == "mae"
     assert result.test_predictions.loss_name == "absolute_error"
@@ -146,7 +175,11 @@ def test_regression_experiment(fast_config: Any) -> None:
 
 
 def test_search_ranks_candidates_and_reports_failures(fast_config: Any) -> None:
-    config = fast_config("knn", "iris", search={"method": "grid", "param_grid": {"n_neighbors": [1, 5, 200], "weights": ["uniform"]}})
+    config = fast_config(
+        "knn",
+        "iris",
+        search={"method": "grid", "param_grid": {"n_neighbors": [1, 5, 200], "weights": ["uniform"]}},
+    )
     result = run_experiment(config)
     search = result.search
     # n_neighbors=200 exceeds the fold size, so that candidate fails and must be reported as failed, not scored 0
@@ -164,21 +197,55 @@ def test_search_space_validation() -> None:
         return build_search_space(algorithm, SearchConfig(**kw))
 
     assert space("ridge", method="grid", use_default_grid=True)["alpha"] == [0.01, 0.1, 1.0, 10.0, 100.0]
-    dist = space("random_forest", method="random", param_grid={"min_samples_leaf": {"low": 1, "high": 5}, "max_depth": [3, None]})
-    assert set(dist["min_samples_leaf"].rvs(size=200, random_state=0)) == {1, 2, 3, 4, 5}  # inclusive integer range
+    dist = space(
+        "random_forest",
+        method="random",
+        param_grid={"min_samples_leaf": {"low": 1, "high": 5}, "max_depth": [3, None]},
+    )
+    assert set(dist["min_samples_leaf"].rvs(size=200, random_state=0)) == {
+        1,
+        2,
+        3,
+        4,
+        5,
+    }  # inclusive integer range
     log = space("logistic_regression", method="random", param_grid={"C": {"low": 0.01, "high": 100}})["C"]
     draws = log.rvs(size=500, random_state=0)
-    assert 0.01 <= draws.min() and draws.max() <= 100 and np.median(draws) < 5  # log-uniform, not uniform
-    assert space("mlp", method="grid", param_grid={"hidden_sizes": [[8], [16, 8]]})["hidden_sizes"] == [(8,), (16, 8)]
+    assert draws.min() >= 0.01 and draws.max() <= 100 and np.median(draws) < 5  # log-uniform, not uniform
+    assert space("mlp", method="grid", param_grid={"hidden_sizes": [[8], [16, 8]]})["hidden_sizes"] == [
+        (8,),
+        (16, 8),
+    ]
     for algorithm, kw, message in [
         ("ridge", {"method": "grid"}, "non-empty param_grid"),
         ("ridge", {"method": "grid", "param_grid": {"beta": [1]}}, "unknown hyperparameter"),
         ("ridge", {"method": "grid", "param_grid": {"alpha": []}}, "non-empty list"),
         ("ridge", {"method": "grid", "param_grid": {"alpha": [-1.0]}}, "outside the allowed range"),
-        ("ridge", {"method": "grid", "param_grid": {"alpha": {"low": 1, "high": 2}}}, "only valid for random search"),
-        ("ridge", {"method": "random", "param_grid": {"alpha": {"low": 2, "high": 1}}}, "low must be smaller"),
-        ("knn", {"method": "random", "param_grid": {"weights": {"low": 1, "high": 2}}}, "numeric hyperparameter"),
-        ("random_forest", {"method": "grid", "param_grid": {"n_estimators": list(range(10, 260)), }}, "combinations"),
+        (
+            "ridge",
+            {"method": "grid", "param_grid": {"alpha": {"low": 1, "high": 2}}},
+            "only valid for random search",
+        ),
+        (
+            "ridge",
+            {"method": "random", "param_grid": {"alpha": {"low": 2, "high": 1}}},
+            "low must be smaller",
+        ),
+        (
+            "knn",
+            {"method": "random", "param_grid": {"weights": {"low": 1, "high": 2}}},
+            "numeric hyperparameter",
+        ),
+        (
+            "random_forest",
+            {
+                "method": "grid",
+                "param_grid": {
+                    "n_estimators": list(range(10, 260)),
+                },
+            },
+            "combinations",
+        ),
     ]:
         with pytest.raises(MLConfigError, match=message):
             space(algorithm, **kw)
@@ -201,7 +268,12 @@ def test_configuration_errors_are_clear(fast_config: Any) -> None:
     ]:  # fmt: skip
         with pytest.raises(error, match=message):
             run_experiment(config)
-    for bad in ({"split": {"test_size": 0.5, "val_size": 0.45}}, {"cv": {"folds": 1}}, {"seed": -1}, {"unknown_field": 1}):
+    for bad in (
+        {"split": {"test_size": 0.5, "val_size": 0.45}},
+        {"cv": {"folds": 1}},
+        {"seed": -1},
+        {"unknown_field": 1},
+    ):
         with pytest.raises(ValueError):
             fast_config("knn", "iris", **bad)
 
@@ -212,11 +284,18 @@ def test_supervised_algorithm_on_unlabelled_data_and_small_class_handling(fast_c
     unlabelled = load_csv_dataset(csv.encode(), target=None, task_type="clustering")
     with pytest.raises(MLConfigError, match="no target column"):
         train_experiment(fast_config("knn", "iris"), unlabelled)
-    assert train_experiment(fast_config("kmeans", "iris", params={"n_clusters": 2}), unlabelled).result.metrics.clustering.adjusted_rand_index is None
+    assert (
+        train_experiment(
+            fast_config("kmeans", "iris", params={"n_clusters": 2}), unlabelled
+        ).result.metrics.clustering.adjusted_rand_index
+        is None
+    )
 
     # 4 samples of the rare class: the 5-fold request is reduced with a warning instead of crashing
     labels = ["rare"] * 4 + ["common"] * 56
-    csv = "a,b,label\n" + "\n".join(f"{x:.3f},{y:.3f},{l}" for (x, y), l in zip(rng.normal(size=(60, 2)), labels, strict=True))
+    csv = "a,b,label\n" + "\n".join(
+        f"{x:.3f},{y:.3f},{lab}" for (x, y), lab in zip(rng.normal(size=(60, 2)), labels, strict=True)
+    )
     ds = load_csv_dataset(csv.encode(), target="label")
     result = train_experiment(fast_config("logistic_regression", "iris", cv={"folds": 5}), ds).result
     assert any(w.startswith("cv_folds_reduced") for w in result.warnings)
@@ -244,10 +323,14 @@ def test_kmeans_clustering_experiment(fast_config: Any) -> None:
     assert 0.5 < m.adjusted_rand_index < 0.8
     scan = result.diagnostics.cluster_scan
     assert [p.n_clusters for p in scan] == list(range(2, 11))
-    assert [p.inertia for p in scan] == sorted((p.inertia for p in scan), reverse=True)  # inertia falls with k
+    assert [p.inertia for p in scan] == sorted(
+        (p.inertia for p in scan), reverse=True
+    )  # inertia falls with k
     assert next(p for p in scan if p.n_clusters == 3).silhouette == pytest.approx(m.silhouette)
     projection = result.diagnostics.cluster_projection
-    assert len(projection.x) == len(projection.cluster) == 150 and len(projection.explained_variance_ratio) == 2
+    assert (
+        len(projection.x) == len(projection.cluster) == 150 and len(projection.explained_variance_ratio) == 2
+    )
     assert any("no train/test split" in n for n in result.notes)
     assert result.flat_metrics()["silhouette"] == m.silhouette
     default_k = run_experiment(fast_config("kmeans", "iris"))
@@ -327,7 +410,11 @@ def test_sklearn_version_mismatch_warns(fast_config: Any, tmp_path: Path) -> Non
 
 def test_run_experiment_writes_outputs(fast_config: Any, tmp_path: Path) -> None:
     result = run_experiment(fast_config("linear_regression", "diabetes"), output_dir=tmp_path / "run")
-    assert sorted(p.name for p in (tmp_path / "run").iterdir()) == ["model.joblib", "model.joblib.meta.json", "result.json"]
+    assert sorted(p.name for p in (tmp_path / "run").iterdir()) == [
+        "model.joblib",
+        "model.joblib.meta.json",
+        "result.json",
+    ]
     stored = ExperimentResult.model_validate_json((tmp_path / "run" / "result.json").read_text())
     assert stored.metrics.test.rmse == result.metrics.test.rmse
     model, metadata = load_model(tmp_path / "run" / "model.joblib")
@@ -357,7 +444,10 @@ def test_group_comparison_with_paired_statistics() -> None:
     group = _group()
     assert [c.name for c in group.expand()] == ["g/logistic_regression", "g/knn", "g/knn-2"]
     results = run_group(group)
-    assert len({r.split.test_fingerprint for r in results}) == 1 and len({r.cv.fingerprint for r in results}) == 1
+    assert (
+        len({r.split.test_fingerprint for r in results}) == 1
+        and len({r.cv.fingerprint for r in results}) == 1
+    )
 
     comparison = compare_experiments(results)
     assert comparison.task_type == "classification" and comparison.primary_metric == "f1_macro"
@@ -365,7 +455,9 @@ def test_group_comparison_with_paired_statistics() -> None:
     assert sorted(row.rank for row in comparison.rows) == [1, 2, 3]
     best_key = comparison.best["f1_macro"]
     assert next(r for r in comparison.rows if r.key == best_key).rank == 1
-    assert comparison.higher_is_better["log_loss"] is False and comparison.higher_is_better["accuracy"] is True
+    assert (
+        comparison.higher_is_better["log_loss"] is False and comparison.higher_is_better["accuracy"] is True
+    )
     lowest_loss = min(comparison.rows, key=lambda r: r.metrics["log_loss"])
     assert comparison.best["log_loss"] == lowest_loss.key
 
@@ -380,7 +472,9 @@ def test_group_comparison_with_paired_statistics() -> None:
         # delta of the 0/1 loss is exactly the accuracy difference with the sign flipped
         assert pair.test_set.mean_delta == pytest.approx(a.metrics.test.accuracy - b.metrics.test.accuracy)
         assert pair.test_set.n == 36
-        assert pair.cv_ttest.test_train_ratio == pytest.approx(0.5, abs=0.02)  # 3 folds: n_test / n_train = 1/2
+        assert pair.cv_ttest.test_train_ratio == pytest.approx(
+            0.5, abs=0.02
+        )  # 3 folds: n_test / n_train = 1/2
     assert any("Holm" in n for n in comparison.notes)
 
 
@@ -390,7 +484,9 @@ def test_comparison_refuses_paired_tests_across_different_splits() -> None:
     comparison = compare_experiments([a, b], keys=["a", "b"])
     [pair] = comparison.pairwise
     assert pair.same_test_set is False and pair.same_cv_folds is False
-    assert pair.test_set is None and pair.p_value is None and pair.significant is None and pair.cv_ttest is None
+    assert (
+        pair.test_set is None and pair.p_value is None and pair.significant is None and pair.cv_ttest is None
+    )
     assert any("different test sets" in n for n in pair.notes)
     assert [row.key for row in comparison.rows] == ["a", "b"]  # the metric table is still produced
 
@@ -405,12 +501,17 @@ def test_comparison_refuses_paired_tests_across_different_splits() -> None:
 
 def test_regression_comparison_detects_a_clearly_worse_model() -> None:
     results = run_group(
-        _group(dataset={"name": "diabetes"}, experiments=[{"algorithm": "ridge"}, {"algorithm": "knn", "params": {"n_neighbors": 1}}])
+        _group(
+            dataset={"name": "diabetes"},
+            experiments=[{"algorithm": "ridge"}, {"algorithm": "knn", "params": {"n_neighbors": 1}}],
+        )
     )
     comparison = compare_experiments(results)
     [pair] = comparison.pairwise
     assert pair.primary_test == "paired_permutation" and pair.test_set.mcnemar is None
-    assert pair.test_set.loss == "absolute_error" and pair.test_set.mean_delta > 0  # 1-NN has the larger error
+    assert (
+        pair.test_set.loss == "absolute_error" and pair.test_set.mean_delta > 0
+    )  # 1-NN has the larger error
     assert pair.significant is True and pair.better == "g/ridge"
     assert comparison.best["rmse"] == "g/ridge" and comparison.rows[0].rank == 1
     assert pair.cv_metric == "rmse" and pair.cv_ttest.mean_delta > 0
@@ -418,7 +519,13 @@ def test_regression_comparison_detects_a_clearly_worse_model() -> None:
 
 def test_clustering_comparison_has_no_significance_tests() -> None:
     results = run_group(
-        _group(dataset={"name": "iris"}, experiments=[{"algorithm": "kmeans", "params": {"n_clusters": 2}}, {"algorithm": "kmeans", "params": {"n_clusters": 3}}])
+        _group(
+            dataset={"name": "iris"},
+            experiments=[
+                {"algorithm": "kmeans", "params": {"n_clusters": 2}},
+                {"algorithm": "kmeans", "params": {"n_clusters": 3}},
+            ],
+        )
     )
     comparison = compare_experiments(results)
     assert comparison.pairwise == [] and comparison.primary_metric == "silhouette"
@@ -429,12 +536,20 @@ def test_clustering_comparison_has_no_significance_tests() -> None:
 def test_yaml_loader(tmp_path: Path) -> None:
     example = load_experiment_config(REPO / "examples" / "ml.yaml")
     assert example.dataset.name == "synthetic_churn" and len(example.experiments) == 4
-    assert {c.algorithm for c in example.expand()} == {"logistic_regression", "random_forest", "gradient_boosting", "mlp"}
+    assert {c.algorithm for c in example.expand()} == {
+        "logistic_regression",
+        "random_forest",
+        "gradient_boosting",
+        "mlp",
+    }
     assert len({c.checksum() for c in example.expand()}) == 4
 
     single = tmp_path / "single.yaml"
     (tmp_path / "data.csv").write_text("a,y\n1,2\n", encoding="utf-8")
-    single.write_text("name: one\nalgorithm: ridge\nparams: {alpha: 2.0}\ndataset: {path: data.csv, target: y}\n", encoding="utf-8")
+    single.write_text(
+        "name: one\nalgorithm: ridge\nparams: {alpha: 2.0}\ndataset: {path: data.csv, target: y}\n",
+        encoding="utf-8",
+    )
     cfg = load_experiment_config(single)
     assert [e.algorithm for e in cfg.experiments] == ["ridge"] and cfg.experiments[0].params == {"alpha": 2.0}
     assert cfg.dataset.path == str((tmp_path / "data.csv").resolve())  # resolved against the config file
@@ -451,7 +566,9 @@ def test_yaml_loader(tmp_path: Path) -> None:
     bad.write_text("dataset: {name: iris}\nexperiments: []\nsplit: {test_size: 2}\n", encoding="utf-8")
     with pytest.raises(MLConfigError) as err:
         load_experiment_config(bad)
-    assert any(e.startswith("experiments") for e in err.value.errors) and any("split.test_size" in e for e in err.value.errors)
+    assert any(e.startswith("experiments") for e in err.value.errors) and any(
+        "split.test_size" in e for e in err.value.errors
+    )
 
 
 def test_missing_csv_path_fails_with_dataset_error(tmp_path: Path) -> None:

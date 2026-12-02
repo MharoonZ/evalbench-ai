@@ -99,7 +99,12 @@ function TooltipBody({ active, payload, label, format, series, footnote }: { act
 
 const axisTick = { fill: "var(--chart-ink-2)", fontSize: 11 };
 
-function truncateTick(v: unknown, max = 18): string {
+/** Clean quarter ticks for the common normalized [0, 1] domain. */
+function unitTicks(domain: [number, number] | undefined): number[] | undefined {
+  return domain && domain[0] === 0 && domain[1] === 1 ? [0, 0.25, 0.5, 0.75, 1] : undefined;
+}
+
+function truncateTick(v: unknown, max = 26): string {
   const s = String(v ?? "");
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }
@@ -126,7 +131,7 @@ export function GroupedBarChart({ data, xKey, series, format, domain, height = 2
         <BarChart data={data} margin={{ top: 12, right: 8, bottom: 0, left: 0 }} barGap={2} barCategoryGap="22%" accessibilityLayer>
           <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
           <XAxis dataKey={xKey} tick={axisTick} tickLine={false} axisLine={{ stroke: "var(--chart-axis)" }} interval={0} tickFormatter={(v) => truncateTick(v)} height={28} />
-          <YAxis tick={axisTick} tickLine={false} axisLine={false} width={44} domain={domain ?? [0, "auto"]} tickFormatter={(v: number) => (tickFormat ?? format)(v)} allowDecimals />
+          <YAxis tick={axisTick} tickLine={false} axisLine={false} width={44} domain={domain ?? [0, "auto"]} ticks={unitTicks(domain)} tickFormatter={(v: number) => (tickFormat ?? format)(v)} allowDecimals />
           <RTooltip cursor={{ fill: "var(--surface-2)", opacity: 0.6 }} isAnimationActive={false} content={(p) => <TooltipBody active={p.active} payload={p.payload} label={p.label} format={format} series={series} footnote={footnote} />} />
           {series.map((s) => (
             <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive={false}>
@@ -147,7 +152,7 @@ export function TrendLineChart({ data, xKey, series, format, domain, height = 24
         <LineChart data={data} margin={{ top: 12, right: 16, bottom: 0, left: 0 }} accessibilityLayer>
           <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
           <XAxis dataKey={xKey} tick={axisTick} tickLine={false} axisLine={{ stroke: "var(--chart-axis)" }} tickFormatter={(v) => truncateTick(v, 14)} height={28} padding={{ left: 16, right: 16 }} />
-          <YAxis tick={axisTick} tickLine={false} axisLine={false} width={48} domain={domain ?? [0, "auto"]} tickFormatter={(v: number) => (tickFormat ?? format)(v)} />
+          <YAxis tick={axisTick} tickLine={false} axisLine={false} width={48} domain={domain ?? [0, "auto"]} ticks={unitTicks(domain)} tickFormatter={(v: number) => (tickFormat ?? format)(v)} />
           <RTooltip cursor={{ stroke: "var(--chart-axis)", strokeWidth: 1 }} isAnimationActive={false} content={(p) => <TooltipBody active={p.active} payload={p.payload} label={p.label} format={format} series={series} footnote={footnote} />} />
           {series.map((s) => (
             <Line

@@ -6,6 +6,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { formatDateTime, formatRelative } from "@/lib/format";
+import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
 export function CopyButton({ value, label = "Copy", className }: { value: string; label?: string; className?: string }) {
@@ -49,12 +50,8 @@ export function Mono({ value, truncate = 12, copy = true, className }: { value: 
 
 /** Relative time with the absolute timestamp in a tooltip. */
 export function TimeAgo({ value, className }: { value: string | null | undefined; className?: string }) {
-  const [now, setNow] = React.useState<Date | null>(null);
-  React.useEffect(() => {
-    setNow(new Date());
-    const t = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(t);
-  }, []);
+  const ms = useNow();
+  const now = ms === null ? null : new Date(ms);
   if (!value) return <span className="text-subtle-foreground">n/a</span>;
   return (
     <time dateTime={value} title={formatDateTime(value)} className={cn("whitespace-nowrap", className)}>

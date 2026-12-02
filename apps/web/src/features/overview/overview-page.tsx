@@ -18,7 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress";
 import { useOverview } from "@/lib/api/hooks";
 import type { Overview, OverviewRecentRun } from "@/lib/api/types";
-import { formatCompact, formatMs, formatNumber, formatPercent, formatScore, formatUsd } from "@/lib/format";
+import { formatCompact, formatMs, formatNumber, formatPercent, formatScore } from "@/lib/format";
 import { ProjectScope } from "@/lib/project";
 
 const STATUS_ORDER = ["COMPLETED", "PARTIALLY_COMPLETED", "FAILED", "CANCELLED", "RUNNING", "QUEUED", "PENDING"] as const;
@@ -246,7 +246,7 @@ function HistoryCharts({ o }: { o: Overview }) {
         <TrendLineChart ariaLabel="Pass rate per model over finished runs" data={rows((h) => h.pass_rate)} xKey="x" series={series} format={(v) => formatPercent(v)} tickFormat={(v) => formatPercent(v, 0)} domain={[0, 1]} />
       </ChartCard>
       <ChartCard title="Composite score history" description="Weighted composite of normalized, higher-is-better metrics. Gaps mean no composite could be computed." series={series} legendMark="line" badges={mock} table={table((h) => h.composite_score, (v) => formatScore(v))}>
-        <TrendLineChart ariaLabel="Composite score per model over finished runs" data={rows((h) => h.composite_score)} xKey="x" series={series} format={(v) => formatScore(v)} tickFormat={(v) => formatScore(v, 1)} domain={[0, 1]} />
+        <TrendLineChart ariaLabel="Composite score per model over finished runs" data={rows((h) => h.composite_score)} xKey="x" series={series} format={(v) => formatScore(v)} tickFormat={(v) => formatScore(v, 2)} domain={[0, 1]} />
       </ChartCard>
       <ChartCard title="Latency p50 history" description="Median latency of model calls per run and model." series={series} legendMark="line" badges={mock} table={table((h) => h.latency_ms_p50, (v) => formatMs(v))}>
         <TrendLineChart ariaLabel="Median latency per model over finished runs" data={rows((h) => h.latency_ms_p50)} xKey="x" series={series} format={(v) => formatMs(v)} tickFormat={(v) => `${Math.round(v ?? 0)}`} />

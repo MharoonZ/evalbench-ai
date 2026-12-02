@@ -37,7 +37,9 @@ def config_path(tmp_path: Path) -> Path:
 
 def test_train_json_with_output_dir(config_path: Path, tmp_path: Path) -> None:
     out = tmp_path / "out"
-    result = runner.invoke(app, ["ml", "train", "--config", str(config_path), "--json", "--output-dir", str(out)])
+    result = runner.invoke(
+        app, ["ml", "train", "--config", str(config_path), "--json", "--output-dir", str(out)]
+    )
     assert result.exit_code == 0, result.output
     payload = json.loads(result.stdout)
     assert payload["ok"] is True and payload["seed"] == 5
@@ -49,8 +51,12 @@ def test_train_json_with_output_dir(config_path: Path, tmp_path: Path) -> None:
 
     assert sorted(p.name for p in out.iterdir()) == ["comparison.json", "knn", "logistic_regression"]
     assert json.loads((out / "comparison.json").read_text())["primary_metric"] == "f1_macro"
-    model, metadata = load_model(out / "knn" / "model.joblib")
-    assert metadata.algorithm == "knn" and metadata.params["n_neighbors"] == 7 and metadata.class_names[0] == "setosa"
+    _model, metadata = load_model(out / "knn" / "model.joblib")
+    assert (
+        metadata.algorithm == "knn"
+        and metadata.params["n_neighbors"] == 7
+        and metadata.class_names[0] == "setosa"
+    )
     assert payload["files"]["cli-demo/knn"]["model"] == str(out / "knn" / "model.joblib")
 
     # same config, same seed -> byte-identical metrics on a second invocation
@@ -76,12 +82,16 @@ def test_train_failures_use_machine_readable_exit_codes(tmp_path: Path) -> None:
     assert wrong_task.exit_code == ExitCode.INVALID_CONFIG
     assert "does not support classification" in json.loads(wrong_task.stdout)["error"]
 
-    bad.write_text("dataset: {name: iris}\nexperiments: [{algorithm: knn}]\nsplit: {test_size: 0.9}\n", encoding="utf-8")
+    bad.write_text(
+        "dataset: {name: iris}\nexperiments: [{algorithm: knn}]\nsplit: {test_size: 0.9}\n", encoding="utf-8"
+    )
     invalid = runner.invoke(app, ["ml", "train", "--config", str(bad), "--json"])
     assert invalid.exit_code == ExitCode.INVALID_CONFIG
     assert any("split.test_size" in e for e in json.loads(invalid.stdout)["errors"])
 
-    bad.write_text("dataset: {path: missing.csv, target: y}\nexperiments: [{algorithm: knn}]\n", encoding="utf-8")
+    bad.write_text(
+        "dataset: {path: missing.csv, target: y}\nexperiments: [{algorithm: knn}]\n", encoding="utf-8"
+    )
     no_data = runner.invoke(app, ["ml", "train", "--config", str(bad), "--json"])
     assert no_data.exit_code == ExitCode.EVALUATION_FAILED
     assert "not found" in json.loads(no_data.stdout)["error"]

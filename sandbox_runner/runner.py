@@ -26,7 +26,14 @@ import threading
 import time
 from pathlib import Path
 
-from eval_engine.agents.patching import PatchError, UnsafePathError, apply_patch, normalize_relpath, parse_patch, validate_patch
+from eval_engine.agents.patching import (
+    PatchError,
+    UnsafePathError,
+    apply_patch,
+    normalize_relpath,
+    parse_patch,
+    validate_patch,
+)
 from eval_engine.agents.policy import validate_command, validate_prefix
 from eval_engine.agents.sandbox import (
     SCRATCH_DIR,

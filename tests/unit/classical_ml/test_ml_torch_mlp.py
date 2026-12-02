@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import pickle
 from pathlib import Path
 
@@ -30,7 +31,9 @@ def _blobs(n: int = 240, seed: int = 0) -> tuple[np.ndarray, np.ndarray]:
 
 def test_classifier_learns_and_records_history() -> None:
     X, y = _blobs()
-    model = TorchMLPClassifier(hidden_sizes=(16,), max_epochs=40, patience=40, learning_rate=0.01, random_state=1).fit(X, y)
+    model = TorchMLPClassifier(
+        hidden_sizes=(16,), max_epochs=40, patience=40, learning_rate=0.01, random_state=1
+    ).fit(X, y)
     assert model.score(X, y) > 0.95
     proba = model.predict_proba(X)
     assert proba.shape == (240, 3)
@@ -101,17 +104,21 @@ def test_lr_scheduler_reduces_the_learning_rate_on_plateau() -> None:
     X, y = _blobs(seed=3)
     rng = np.random.default_rng(1)
     y_noisy = np.where(rng.random(y.size) < 0.4, rng.integers(0, 3, y.size), y)
-    model = TorchMLPClassifier(hidden_sizes=(64,), max_epochs=60, patience=60, learning_rate=0.05, random_state=0).fit(X, y_noisy)
+    model = TorchMLPClassifier(
+        hidden_sizes=(64,), max_epochs=60, patience=60, learning_rate=0.05, random_state=0
+    ).fit(X, y_noisy)
     rates = [h["lr"] for h in model.history_]
     assert rates[0] == pytest.approx(0.05) and min(rates) < 0.05
-    assert all(later <= earlier for earlier, later in zip(rates, rates[1:], strict=False))
+    assert all(later <= earlier for earlier, later in itertools.pairwise(rates))
 
 
 def test_regressor_fits_a_nonlinear_function_and_unstandardizes_predictions() -> None:
     rng = np.random.default_rng(0)
     X = rng.uniform(-2, 2, (400, 1))
     y = 500.0 + 100.0 * np.sin(2 * X[:, 0]) + rng.normal(0, 5, 400)
-    model = TorchMLPRegressor(hidden_sizes=(32, 32), max_epochs=150, patience=30, learning_rate=0.01, random_state=0).fit(X, y)
+    model = TorchMLPRegressor(
+        hidden_sizes=(32, 32), max_epochs=150, patience=30, learning_rate=0.01, random_state=0
+    ).fit(X, y)
     assert model.score(X, y) > 0.9  # R^2 in original units; a linear fit only reaches about 0.1 here
     assert 350 < model.predict(X).mean() < 650
     assert model.training_summary()["val_metric"] == "r2"
@@ -143,7 +150,14 @@ def test_device_selection_and_parameter_errors() -> None:
         with pytest.raises(MLUnavailableError):
             TorchMLPClassifier(device="cuda", max_epochs=1).fit(*_blobs(30))
     X, y = _blobs(30)
-    for bad in ({"hidden_sizes": ()}, {"activation": "swish"}, {"dropout": 1.5}, {"validation_fraction": 0.9}, {"lr_scheduler": "cosine"}, {"max_epochs": 0}):
+    for bad in (
+        {"hidden_sizes": ()},
+        {"activation": "swish"},
+        {"dropout": 1.5},
+        {"validation_fraction": 0.9},
+        {"lr_scheduler": "cosine"},
+        {"max_epochs": 0},
+    ):
         with pytest.raises(MLConfigError):
             TorchMLPClassifier(**bad).fit(X, y)
     with pytest.raises(MLConfigError, match="two classes"):

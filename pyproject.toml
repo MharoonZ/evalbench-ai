@@ -83,6 +83,7 @@ packages = ["eval_engine", "sandbox_runner", "evalbench", "apps/api/evalbench_ap
 
 [tool.hatch.build.targets.wheel.force-include]
 "benchmarks" = "evalbench_benchmarks"
+"infrastructure/sandbox/Dockerfile" = "sandbox_runner/Dockerfile"
 
 [tool.hatch.build]
 dev-mode-dirs = [".", "apps/api"]

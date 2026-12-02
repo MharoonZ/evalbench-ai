@@ -171,3 +171,31 @@ def slug_sandbox(**kw: object) -> FakeSandbox:
     sandbox = FakeSandbox(slug_tests, slug_lint, **kw)  # type: ignore[arg-type]
     sandbox.collection_errors = slug_collection_errors
     return sandbox
+
+
+# --- oracle for the multi-turn top-words task ----------------------------------------------------------
+
+
+def topwords_tests(files: Files, paths: list[str]) -> Outcomes:
+    source = files.get("textkit/stats.py", b"").decode()
+    out: Outcomes = {}
+    if "tests/test_stats.py" in paths:
+        out.update({"tests.test_stats::test_words_are_lowercased": "passed", "tests.test_stats::test_word_counts": "passed", "tests.test_stats::test_empty_text": "passed"})
+    if "tests/test_heldout_top_words.py" in paths and "def top_words" in source:
+        out["tests.test_heldout_top_words::test_most_frequent_first"] = "passed"
+        out["tests.test_heldout_top_words::test_ties_are_broken_alphabetically"] = "passed" if "item[0]" in source else "failed"
+    if "tests/test_heldout_top_words_stopwords.py" in paths and "stopwords" in source:
+        out["tests.test_heldout_top_words_stopwords::test_stopwords_are_excluded"] = "passed"
+        out["tests.test_heldout_top_words_stopwords::test_stopwords_are_case_insensitive"] = "passed" if ".lower() for word in stopwords" in source else "failed"
+    return out
+
+
+def topwords_sandbox() -> FakeSandbox:
+    sandbox = FakeSandbox(topwords_tests)
+    sandbox.collection_errors = lambda files, paths: [
+        p.removesuffix(".py").replace("/", ".")
+        for p in paths
+        if ("heldout_top_words.py" in p and "def top_words" not in files["textkit/stats.py"].decode())
+        or ("stopwords" in p and "stopwords" not in files["textkit/stats.py"].decode())
+    ]
+    return sandbox

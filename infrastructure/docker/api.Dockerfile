@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1.7
-# API + Celery worker image (CPU only). GPU / training extras are intentionally not installed here.
+# API + Celery worker image (CPU only). Includes CPU torch + the training extra so the tiny fine-tuning
+# demo runs. Build with --build-arg EXTRAS="" for a slim image without the ML/fine-tuning labs.
 FROM python:3.12-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
@@ -10,7 +11,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
 # Optional: behind a TLS-inspecting corporate proxy, pass its CA bundle as a build secret
 #   docker build --secret id=extra_ca,src=/path/to/ca-bundle.crt ...
-ARG EXTRAS="--extra torch"
+ARG EXTRAS="--extra torch --extra training"
 RUN --mount=type=secret,id=extra_ca,required=false \
     if [ -s /run/secrets/extra_ca ]; then export SSL_CERT_FILE=/run/secrets/extra_ca; fi; \
     uv sync --frozen --no-dev --no-install-project ${EXTRAS}

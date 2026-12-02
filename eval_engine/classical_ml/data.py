@@ -110,7 +110,9 @@ class TabularDataset:
 
 # ------------------------------------------------------------------------------------------- bundled
 
-_SKLEARN_LICENSE = "Distributed with scikit-learn (BSD-3-Clause); see benchmarks/ml/README.md for the original source"
+_SKLEARN_LICENSE = (
+    "Distributed with scikit-learn (BSD-3-Clause); see benchmarks/ml/README.md for the original source"
+)
 
 _BUNDLED: dict[str, DatasetInfo] = {
     "iris": DatasetInfo(
@@ -185,7 +187,12 @@ def _load_sklearn(name: str) -> TabularDataset:
         class_names = []
     constant = [c for c in X.columns if X[c].nunique(dropna=True) <= 1]
     issues = [
-        DatasetIssue(level="warning", code="constant_column", column=c, message=f"column '{c}' is constant and was dropped")
+        DatasetIssue(
+            level="warning",
+            code="constant_column",
+            column=c,
+            message=f"column '{c}' is constant and was dropped",
+        )
         for c in constant
     ]
     X = X.drop(columns=constant)
@@ -224,11 +231,15 @@ def _infer_feature(series: pd.Series, column: str, issues: list[DatasetIssue]) -
         if bad:
             issues.append(
                 DatasetIssue(
-                    level="warning", code="unparseable_numeric", column=column,
+                    level="warning",
+                    code="unparseable_numeric",
+                    column=column,
                     message=f"column '{column}' is numeric but {bad} value(s) could not be parsed and are treated as missing",
                 )  # fmt: skip
             )
-        return pd.to_numeric(series.astype(str).str.strip().where(series.notna()), errors="coerce").astype(float), "numeric"
+        return pd.to_numeric(series.astype(str).str.strip().where(series.notna()), errors="coerce").astype(
+            float
+        ), "numeric"
     cleaned = series.astype(str).str.strip().where(series.notna(), np.nan).astype(object)
     return cleaned, "categorical"
 
@@ -283,7 +294,9 @@ def dataset_from_frame(
     elif target is None:
         raise error("missing_target", "a target column is required for supervised learning (set `target`)")
     elif target not in frame.columns:
-        raise error("missing_target", f"target column '{target}' not found; columns: {list(frame.columns)[:50]}")
+        raise error(
+            "missing_target", f"target column '{target}' not found; columns: {list(frame.columns)[:50]}"
+        )
     else:
         missing_target = frame[target].isna() | (frame[target].astype(str).str.strip() == "")
         if missing_target.all():
@@ -291,7 +304,9 @@ def dataset_from_frame(
         if missing_target.any():
             issues.append(
                 DatasetIssue(
-                    level="warning", code="rows_without_target", column=target,
+                    level="warning",
+                    code="rows_without_target",
+                    column=target,
                     message=f"{int(missing_target.sum())} row(s) without a target value were dropped",
                 )  # fmt: skip
             )
@@ -307,19 +322,47 @@ def dataset_from_frame(
     for column in frame.columns:
         series = frame[column]
         if series.isna().all():
-            issues.append(DatasetIssue(level="warning", code="empty_column", column=column, message=f"column '{column}' is entirely missing and was dropped"))
+            issues.append(
+                DatasetIssue(
+                    level="warning",
+                    code="empty_column",
+                    column=column,
+                    message=f"column '{column}' is entirely missing and was dropped",
+                )
+            )
             continue
         cleaned, kind = _infer_feature(series, column, issues)
         n_unique = int(cleaned.nunique(dropna=True))
         if n_unique <= 1:
-            issues.append(DatasetIssue(level="warning", code="constant_column", column=column, message=f"column '{column}' is constant and was dropped"))
+            issues.append(
+                DatasetIssue(
+                    level="warning",
+                    code="constant_column",
+                    column=column,
+                    message=f"column '{column}' is constant and was dropped",
+                )
+            )
             continue
         if kind == "categorical":
             if n_unique == int(cleaned.notna().sum()) and n_unique > MIN_ROWS:
-                issues.append(DatasetIssue(level="warning", code="identifier_column", column=column, message=f"column '{column}' has a unique value per row (identifier-like) and was dropped"))
+                issues.append(
+                    DatasetIssue(
+                        level="warning",
+                        code="identifier_column",
+                        column=column,
+                        message=f"column '{column}' has a unique value per row (identifier-like) and was dropped",
+                    )
+                )
                 continue
             if n_unique > HIGH_CARDINALITY:
-                issues.append(DatasetIssue(level="warning", code="high_cardinality", column=column, message=f"column '{column}' has {n_unique} categories; rare ones are grouped during encoding"))
+                issues.append(
+                    DatasetIssue(
+                        level="warning",
+                        code="high_cardinality",
+                        column=column,
+                        message=f"column '{column}' has {n_unique} categories; rare ones are grouped during encoding",
+                    )
+                )
             categorical.append(column)
         else:
             numeric.append(column)
@@ -329,9 +372,18 @@ def dataset_from_frame(
     X = pd.DataFrame(columns)
 
     if n_rows < MIN_ROWS:
-        raise error("too_few_rows", f"only {n_rows} usable rows; at least {MIN_ROWS} are required for a train/validation/test split")
+        raise error(
+            "too_few_rows",
+            f"only {n_rows} usable rows; at least {MIN_ROWS} are required for a train/validation/test split",
+        )
     if n_rows < SMALL_ROWS:
-        issues.append(DatasetIssue(level="warning", code="small_dataset", message=f"only {n_rows} rows: metrics will have wide confidence intervals"))
+        issues.append(
+            DatasetIssue(
+                level="warning",
+                code="small_dataset",
+                message=f"only {n_rows} rows: metrics will have wide confidence intervals",
+            )
+        )
 
     y: np.ndarray | None = None
     class_names: list[str] = []
@@ -350,18 +402,30 @@ def dataset_from_frame(
             labels = target_series.map(_label_text)
             class_names = sorted(labels.unique(), key=_label_sort_key)
             if len(class_names) < 2:
-                raise error("single_class", f"target '{target}' has a single class ('{class_names[0]}')", target)
+                raise error(
+                    "single_class", f"target '{target}' has a single class ('{class_names[0]}')", target
+                )
             if len(class_names) > MAX_CLASSES:
-                raise error("too_many_classes", f"target '{target}' has {len(class_names)} classes (max {MAX_CLASSES}); is this a regression target?", target)
+                raise error(
+                    "too_many_classes",
+                    f"target '{target}' has {len(class_names)} classes (max {MAX_CLASSES}); is this a regression target?",
+                    target,
+                )
             y = labels.map({c: i for i, c in enumerate(class_names)}).to_numpy(dtype=int)
             counts = np.bincount(y, minlength=len(class_names))
             rare = [class_names[i] for i in np.flatnonzero(counts < 3)]
             if rare:
-                raise error("rare_class", f"classes with fewer than 3 samples cannot be split into train/validation/test: {rare[:10]}", target)
+                raise error(
+                    "rare_class",
+                    f"classes with fewer than 3 samples cannot be split into train/validation/test: {rare[:10]}",
+                    target,
+                )
             if counts.min() / counts.sum() < IMBALANCE_WARN_FRACTION:
                 issues.append(
                     DatasetIssue(
-                        level="warning", code="class_imbalance", column=target,
+                        level="warning",
+                        code="class_imbalance",
+                        column=target,
                         message=f"class '{class_names[int(counts.argmin())]}' is only {counts.min() / counts.sum():.1%} of the data; prefer F1 / PR-AUC over accuracy",
                     )  # fmt: skip
                 )
@@ -410,10 +474,14 @@ def load_csv_dataset(
             raise
         raise DatasetError(f"could not parse CSV: {exc}") from exc
     if frame.shape[0] > MAX_CSV_ROWS:
-        raise DatasetError(f"CSV has more than {MAX_CSV_ROWS} rows; this laboratory targets small tabular data")
+        raise DatasetError(
+            f"CSV has more than {MAX_CSV_ROWS} rows; this laboratory targets small tabular data"
+        )
     if frame.shape[1] > MAX_CSV_COLUMNS:
         raise DatasetError(f"CSV has {frame.shape[1]} columns (max {MAX_CSV_COLUMNS})")
-    return dataset_from_frame(frame, target=target, name=name or default_name, task_type=task_type, drop_columns=drop_columns)
+    return dataset_from_frame(
+        frame, target=target, name=name or default_name, task_type=task_type, drop_columns=drop_columns
+    )
 
 
 def load_dataset(spec: DatasetSpec) -> TabularDataset:
@@ -432,10 +500,14 @@ def load_dataset(spec: DatasetSpec) -> TabularDataset:
         if spec.task_type and spec.task_type != ds.task_type:
             if spec.task_type == "clustering":
                 return ds.as_clustering()
-            raise DatasetError(f"bundled dataset '{spec.name}' is a {ds.task_type} dataset, not {spec.task_type}")
+            raise DatasetError(
+                f"bundled dataset '{spec.name}' is a {ds.task_type} dataset, not {spec.task_type}"
+            )
         return ds
     if spec.path:
-        return load_csv_dataset(spec.path, target=spec.target, task_type=spec.task_type, drop_columns=spec.drop_columns)
+        return load_csv_dataset(
+            spec.path, target=spec.target, task_type=spec.task_type, drop_columns=spec.drop_columns
+        )
     raise DatasetError("dataset.artifact_id can only be resolved by the API; use `name` or `path` here")
 
 
@@ -507,7 +579,9 @@ class EDASummary(BaseModel):
     target_stats: NumericFeatureStats | None = None
     top_correlations: list[Correlation] = Field(default_factory=list)
     target_correlations: list[Correlation] = Field(default_factory=list)
-    truncated_features: int = Field(0, description="Features omitted from per-feature tables to bound the payload")
+    truncated_features: int = Field(
+        0, description="Features omitted from per-feature tables to bound the payload"
+    )
     issues: list[DatasetIssue] = Field(default_factory=list)
 
 
@@ -539,7 +613,9 @@ def _numeric_stats(series: pd.Series, feature: str) -> NumericFeatureStats:
     )  # fmt: skip
 
 
-def eda_summary(dataset: TabularDataset, *, max_features: int = 100, top_k_correlations: int = 15) -> EDASummary:
+def eda_summary(
+    dataset: TabularDataset, *, max_features: int = 100, top_k_correlations: int = 15
+) -> EDASummary:
     """Shape, dtypes, missingness, per-feature statistics, class balance and strongest correlations."""
     X = dataset.X
     numeric = dataset.numeric_features[:max_features]
@@ -551,7 +627,10 @@ def eda_summary(dataset: TabularDataset, *, max_features: int = 100, top_k_corre
         counts = X[c].value_counts(dropna=True)
         categorical_stats.append(
             CategoricalFeatureStats(
-                feature=c, count=int(X[c].notna().sum()), missing=int(X[c].isna().sum()), n_unique=int(counts.size),
+                feature=c,
+                count=int(X[c].notna().sum()),
+                missing=int(X[c].isna().sum()),
+                n_unique=int(counts.size),
                 top=[CategoryCount(value=str(v), count=int(n)) for v, n in counts.head(10).items()],
             )  # fmt: skip
         )
@@ -575,16 +654,27 @@ def eda_summary(dataset: TabularDataset, *, max_features: int = 100, top_k_corre
         corr = X[numeric].corr(method="pearson").to_numpy()
         rows, cols = np.triu_indices(len(numeric), k=1)
         values = corr[rows, cols]
-        order = [i for i in np.argsort(-np.abs(np.nan_to_num(values))) if np.isfinite(values[i])][:top_k_correlations]
-        top_correlations = [Correlation(feature_a=numeric[rows[i]], feature_b=numeric[cols[i]], pearson=float(values[i])) for i in order]
+        order = [i for i in np.argsort(-np.abs(np.nan_to_num(values))) if np.isfinite(values[i])][
+            :top_k_correlations
+        ]
+        top_correlations = [
+            Correlation(feature_a=numeric[rows[i]], feature_b=numeric[cols[i]], pearson=float(values[i]))
+            for i in order
+        ]
     # For multi-class targets a Pearson correlation with the class code is meaningless, so the
     # feature/target table is restricted to regression and binary classification.
-    linear_target = dataset.task_type == "regression" or (dataset.task_type == "classification" and len(dataset.class_names) == 2)
+    linear_target = dataset.task_type == "regression" or (
+        dataset.task_type == "classification" and len(dataset.class_names) == 2
+    )
     if dataset.y is not None and numeric and linear_target:
         target = pd.Series(dataset.y.astype(float))
         pairs = [(c, _f(X[c].corr(target))) for c in numeric]
-        ranked = sorted(((c, v) for c, v in pairs if v is not None), key=lambda p: -abs(p[1]))[:top_k_correlations]
-        target_correlations = [Correlation(feature_a=c, feature_b=dataset.target_name or "target", pearson=v) for c, v in ranked]
+        ranked = sorted(((c, v) for c, v in pairs if v is not None), key=lambda p: -abs(p[1]))[
+            :top_k_correlations
+        ]
+        target_correlations = [
+            Correlation(feature_a=c, feature_b=dataset.target_name or "target", pearson=v) for c, v in ranked
+        ]
 
     total_cells = int(X.shape[0] * X.shape[1])
     return EDASummary(

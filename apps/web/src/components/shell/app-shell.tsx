@@ -8,6 +8,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { isActive, NAV } from "@/lib/nav";
+import { useLocalFlag } from "@/lib/use-local-flag";
 import { cn } from "@/lib/utils";
 
 import { TopBar } from "./top-bar";
@@ -38,15 +39,13 @@ function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
     { key: "system", label: "Workspace" },
   ];
   // The list is one <ul> in the specified order; group labels are presentational separators.
-  let lastGroup = "";
   return (
     <nav aria-label="Main" className="scrollbar-thin flex-1 overflow-y-auto px-2 pb-3">
       <ul className="space-y-0.5">
-        {NAV.map((item) => {
+        {NAV.map((item, index) => {
           const active = isActive(pathname, item.href);
           const Icon = item.icon;
-          const showLabel = item.group !== lastGroup;
-          lastGroup = item.group;
+          const showLabel = index === 0 || NAV[index - 1].group !== item.group;
           const link = (
             <Link
               href={item.href}
@@ -81,34 +80,20 @@ function NavList({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
 
 /** Application frame: collapsible sidebar (drawer below the `lg` breakpoint), top bar and main region. */
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const [collapsed, setCollapsed] = React.useState(false);
-  const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [collapsed, setCollapsed] = useLocalFlag(COLLAPSE_KEY);
   const pathname = usePathname();
-
-  React.useEffect(() => {
-    try {
-      setCollapsed(window.localStorage.getItem(COLLAPSE_KEY) === "1");
-    } catch {
-      /* ignore */
-    }
-  }, []);
-  React.useEffect(() => setMobileOpen(false), [pathname]);
+  // the drawer is open only for the path it was opened on, so any navigation closes it
+  const [openedAt, setOpenedAt] = React.useState<string | null>(null);
+  const mobileOpen = openedAt === pathname;
+  const setMobileOpen = React.useCallback((open: boolean) => setOpenedAt(open ? pathname : null), [pathname]);
   React.useEffect(() => {
     if (!mobileOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileOpen(false);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mobileOpen]);
+  }, [mobileOpen, setMobileOpen]);
 
-  const toggleCollapsed = () =>
-    setCollapsed((c) => {
-      try {
-        window.localStorage.setItem(COLLAPSE_KEY, c ? "0" : "1");
-      } catch {
-        /* ignore */
-      }
-      return !c;
-    });
+  const toggleCollapsed = () => setCollapsed(!collapsed);
 
   return (
     <div className="flex min-h-dvh">

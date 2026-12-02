@@ -77,7 +77,9 @@ class CalibratedSVC(ClassifierMixin, BaseEstimator):  # type: ignore[misc]
     the hyperparameter names identical to every other model in the search space.
     """
 
-    def __init__(self, C: float = 1.0, kernel: str = "rbf", gamma: str = "scale", random_state: int = 0) -> None:
+    def __init__(
+        self, C: float = 1.0, kernel: str = "rbf", gamma: str = "scale", random_state: int = 0
+    ) -> None:
         self.C = C
         self.kernel = kernel
         self.gamma = gamma
@@ -88,7 +90,9 @@ class CalibratedSVC(ClassifierMixin, BaseEstimator):  # type: ignore[misc]
         _, counts = np.unique(y_arr, return_counts=True)
         folds = int(min(5, counts.min()))
         if folds < 2:
-            raise MLConfigError("the SVM needs at least 2 training samples per class to calibrate probabilities")
+            raise MLConfigError(
+                "the SVM needs at least 2 training samples per class to calibrate probabilities"
+            )
         base = SVC(C=self.C, kernel=self.kernel, gamma=self.gamma, random_state=self.random_state)
         cv = StratifiedKFold(n_splits=folds, shuffle=True, random_state=self.random_state)
         self.model_ = CalibratedClassifierCV(base, method="sigmoid", cv=cv, ensemble=False).fit(X, y_arr)
@@ -248,9 +252,16 @@ def _coerce(spec: HyperparameterSpec, value: Any, algorithm: str) -> Any:
             raise MLConfigError(f"{where} must be one of {spec.choices}")
         return value
     if spec.type == "int_list":
-        if not isinstance(value, list | tuple) or not value or not all(isinstance(v, int) and not isinstance(v, bool) for v in value):
+        if (
+            not isinstance(value, list | tuple)
+            or not value
+            or not all(isinstance(v, int) and not isinstance(v, bool) for v in value)
+        ):
             raise MLConfigError(f"{where} must be a non-empty list of integers")
-        if any((spec.low is not None and v < spec.low) or (spec.high is not None and v > spec.high) for v in value):
+        if any(
+            (spec.low is not None and v < spec.low) or (spec.high is not None and v > spec.high)
+            for v in value
+        ):
             raise MLConfigError(f"{where} entries must be within [{spec.low:g}, {spec.high:g}]")
         return tuple(int(v) for v in value)
     if isinstance(value, bool) or not isinstance(value, int | float | np.integer | np.floating):
@@ -261,7 +272,11 @@ def _coerce(spec: HyperparameterSpec, value: Any, algorithm: str) -> Any:
         value = int(value)
     else:
         value = float(value)
-    if not np.isfinite(value) or (spec.low is not None and value < spec.low) or (spec.high is not None and value > spec.high):
+    if (
+        not np.isfinite(value)
+        or (spec.low is not None and value < spec.low)
+        or (spec.high is not None and value > spec.high)
+    ):
         raise MLConfigError(f"{where}={value} is outside the allowed range [{spec.low:g}, {spec.high:g}]")
     return value
 
@@ -284,11 +299,15 @@ def resolved_params(algorithm: str, params: dict[str, Any]) -> dict[str, Any]:
     return {k: list(v) if isinstance(v, tuple) else v for k, v in merged.items()}
 
 
-def build_estimator(algorithm: str, task_type: TaskType, params: dict[str, Any] | None = None, seed: int = 0) -> Any:
+def build_estimator(
+    algorithm: str, task_type: TaskType, params: dict[str, Any] | None = None, seed: int = 0
+) -> Any:
     """Instantiate the bare estimator. Every stochastic estimator receives ``seed``; nothing uses global RNG state."""
     info = get_algorithm(algorithm)
     if task_type not in info.task_types:
-        raise MLConfigError(f"algorithm '{algorithm}' does not support {task_type} (supports {info.task_types}); try one of {algorithms_for(task_type)}")
+        raise MLConfigError(
+            f"algorithm '{algorithm}' does not support {task_type} (supports {info.task_types}); try one of {algorithms_for(task_type)}"
+        )
     # Start from the registry defaults so that what `list_algorithms()` advertises is what actually runs
     # (scikit-learn's own defaults differ in places, e.g. KMeans(n_clusters=8)).
     kw = validate_params(algorithm, {**{h.name: h.default for h in info.hyperparameters}, **(params or {})})
@@ -302,8 +321,12 @@ def build_estimator(algorithm: str, task_type: TaskType, params: dict[str, Any] 
         "logistic_regression": lambda: LogisticRegression(random_state=seed, **kw),
         "linear_regression": lambda: LinearRegression(**kw),
         "ridge": lambda: Ridge(random_state=seed, **kw),
-        "random_forest": lambda: (RandomForestClassifier if clf else RandomForestRegressor)(random_state=seed, n_jobs=1, **kw),
-        "gradient_boosting": lambda: (GradientBoostingClassifier if clf else GradientBoostingRegressor)(random_state=seed, **kw),
+        "random_forest": lambda: (RandomForestClassifier if clf else RandomForestRegressor)(
+            random_state=seed, n_jobs=1, **kw
+        ),
+        "gradient_boosting": lambda: (GradientBoostingClassifier if clf else GradientBoostingRegressor)(
+            random_state=seed, **kw
+        ),
         "knn": lambda: (KNeighborsClassifier if clf else KNeighborsRegressor)(**kw),
         "svm": lambda: CalibratedSVC(random_state=seed, **kw) if clf else SVR(**kw),
         "kmeans": lambda: KMeans(random_state=seed, **kw),
@@ -311,7 +334,9 @@ def build_estimator(algorithm: str, task_type: TaskType, params: dict[str, Any] 
     return builders[algorithm]()
 
 
-def build_preprocessor(numeric_features: Sequence[str], categorical_features: Sequence[str]) -> ColumnTransformer:
+def build_preprocessor(
+    numeric_features: Sequence[str], categorical_features: Sequence[str]
+) -> ColumnTransformer:
     """Imputation + scaling for numeric columns, imputation + one-hot encoding for categorical columns.
 
     The transformer is *unfitted*: it only ever learns its statistics (medians, means, standard
@@ -328,7 +353,12 @@ def build_preprocessor(numeric_features: Sequence[str], categorical_features: Se
         categorical = Pipeline(
             [
                 ("impute", SimpleImputer(strategy="constant", fill_value=MISSING_CATEGORY)),
-                ("encode", OneHotEncoder(handle_unknown="ignore", sparse_output=False, max_categories=MAX_ONE_HOT_CATEGORIES)),
+                (
+                    "encode",
+                    OneHotEncoder(
+                        handle_unknown="ignore", sparse_output=False, max_categories=MAX_ONE_HOT_CATEGORIES
+                    ),
+                ),
             ]
         )
         transformers.append(("cat", categorical, list(categorical_features)))

@@ -11,7 +11,16 @@ from __future__ import annotations
 
 from eval_engine.core.types import FailureCategory, GenerationRequest, ModelResponse, TokenUsage
 from eval_engine.providers.base import ProviderCapabilities, ProviderError
-from evalbench import Dataset, EvaluationSample, EvaluationTask, ModelConfig, ModelProvider, ScorerSpec, evaluate, register_provider
+from evalbench import (
+    Dataset,
+    EvaluationSample,
+    EvaluationTask,
+    ModelConfig,
+    ModelProvider,
+    ScorerSpec,
+    evaluate,
+    register_provider,
+)
 
 
 @register_provider("rule_based")

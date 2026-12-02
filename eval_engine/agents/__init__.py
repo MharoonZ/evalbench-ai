@@ -6,7 +6,13 @@ the executor raises :class:`~eval_engine.agents.sandbox.SandboxUnavailable` and 
 """
 
 from eval_engine.agents import mock_agents  # noqa: F401  (registers the scripted mock agent behaviour)
-from eval_engine.agents.agent import AgentTurn, CodingAgent, run_agent_attempt, run_agent_attempt_sync, task_prompt
+from eval_engine.agents.agent import (
+    AgentTurn,
+    CodingAgent,
+    run_agent_attempt,
+    run_agent_attempt_sync,
+    task_prompt,
+)
 from eval_engine.agents.evaluation import CodingEvaluator, integrity_violations
 from eval_engine.agents.patching import (
     DiffStats,
@@ -137,12 +143,14 @@ __all__ = [
     "make_diff",
     "normalize_relpath",
     "parse_junit",
+    "parse_patch",
     "parse_ruff_json",
     "run_agent_attempt",
     "run_agent_attempt_sync",
     "snapshot_directory",
     "snapshot_from_text_files",
     "tar_to_files",
+    "task_prompt",
     "tree_fingerprint",
     "validate_command",
     "validate_patch",

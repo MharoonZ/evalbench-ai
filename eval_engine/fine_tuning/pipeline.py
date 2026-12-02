@@ -7,7 +7,6 @@ The same function serves the tiny offline demonstration and real Hub / local mod
 from __future__ import annotations
 
 import random
-import resource
 import shutil
 import sys
 import time
@@ -37,7 +36,6 @@ from eval_engine.fine_tuning.errors import DataValidationError
 from eval_engine.fine_tuning.evaluate import EvalComparison, compare_evals, evaluate_model, mean_loss
 from eval_engine.fine_tuning.modeling import (
     LoadedModel,
-    ParameterCounts,
     apply_lora,
     base_weights_fingerprint,
     count_parameters,
@@ -88,9 +86,14 @@ def memory_snapshot(device: str) -> dict[str, Any]:
     RSS is a process-wide high-water mark: it includes the Python runtime and, inside the API, whatever
     else the worker process did before. GPU memory is ``None`` with a reason when there is no GPU.
     """
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    peak_mb = peak / 2**20 if sys.platform == "darwin" else peak / 1024
-    out: dict[str, Any] = {"peak_rss_mb": round(peak_mb, 1), "gpu_peak_memory_mb": None, "gpu_memory_reason": None}
+    out: dict[str, Any] = {"peak_rss_mb": None, "rss_reason": None, "gpu_peak_memory_mb": None, "gpu_memory_reason": None}
+    try:
+        import resource  # not available on Windows
+
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss  # bytes on macOS, kilobytes on Linux
+        out["peak_rss_mb"] = round(peak / 2**20 if sys.platform == "darwin" else peak / 1024, 1)
+    except ImportError:
+        out["rss_reason"] = "the 'resource' module is not available on this platform"
     if device == "cuda":
         import torch
 
@@ -400,7 +403,3 @@ def _run(
     }
     return result
 
-
-def planned_counts(model: Any) -> ParameterCounts:
-    """Convenience re-export used by tests and notebooks."""
-    return count_parameters(model)

@@ -6,7 +6,15 @@ import json
 
 import pytest
 
-from eval_engine.core.types import Dataset, EvaluationSample, EvaluationTask, ModelConfig, RetryPolicy, RunSpec, ScorerSpec
+from eval_engine.core.types import (
+    Dataset,
+    EvaluationSample,
+    EvaluationTask,
+    ModelConfig,
+    RetryPolicy,
+    RunSpec,
+    ScorerSpec,
+)
 from eval_engine.reporting import (
     RegressionThreshold,
     ReportUnavailable,

@@ -49,7 +49,10 @@ def test_registry_lists_required_algorithms_with_hyperparameters() -> None:
 
 
 def test_hyperparameter_validation() -> None:
-    assert validate_params("random_forest", {"n_estimators": 50, "max_depth": None}) == {"n_estimators": 50, "max_depth": None}
+    assert validate_params("random_forest", {"n_estimators": 50, "max_depth": None}) == {
+        "n_estimators": 50,
+        "max_depth": None,
+    }
     assert validate_params("mlp", {"hidden_sizes": [8, 4]}) == {"hidden_sizes": (8, 4)}
     assert resolved_params("knn", {"n_neighbors": 7}) == {"n_neighbors": 7, "weights": "uniform", "p": 2}
     for algorithm, params, message in [
@@ -94,7 +97,9 @@ def test_split_is_stratified_disjoint_and_seeded() -> None:
     for part in parts:
         assert list(np.bincount(y[part]) / len(part)) == pytest.approx([0.6, 0.3, 0.1])
     again = make_split(100, y, test_size=0.2, val_size=0.2, stratify=True, seed=4)
-    assert all(np.array_equal(a, b) for a, b in zip(parts, [again.train, again.validation, again.test], strict=True))
+    assert all(
+        np.array_equal(a, b) for a, b in zip(parts, [again.train, again.validation, again.test], strict=True)
+    )
     other = make_split(100, y, test_size=0.2, val_size=0.2, stratify=True, seed=5)
     assert not np.array_equal(split.test, other.test)
     assert list(split.development) == list(split.train) + list(split.validation)
@@ -116,7 +121,9 @@ def test_preprocessing_statistics_come_from_the_training_rows_only() -> None:
     equal statistics of those rows - and differ from whole-table statistics."""
     ds = load_bundled_dataset("synthetic_churn")
     split = make_split(ds.n_rows, ds.y, test_size=0.2, val_size=0.2, stratify=True, seed=0)
-    pipeline = build_pipeline("logistic_regression", "classification", ds.numeric_features, ds.categorical_features)
+    pipeline = build_pipeline(
+        "logistic_regression", "classification", ds.numeric_features, ds.categorical_features
+    )
     train = ds.X.iloc[split.train]
     pipeline.fit(train, ds.y[split.train])
 
@@ -132,7 +139,9 @@ def test_preprocessing_statistics_come_from_the_training_rows_only() -> None:
     # the training rows come out standardized; held-out rows do not (they were not used to fit)
     transformed_train = pipeline.named_steps[PREPROCESS_STEP].transform(train)[:, : len(ds.numeric_features)]
     np.testing.assert_allclose(transformed_train.mean(axis=0), 0.0, atol=1e-9)
-    transformed_test = pipeline.named_steps[PREPROCESS_STEP].transform(ds.X.iloc[split.test])[:, : len(ds.numeric_features)]
+    transformed_test = pipeline.named_steps[PREPROCESS_STEP].transform(ds.X.iloc[split.test])[
+        :, : len(ds.numeric_features)
+    ]
     assert np.abs(transformed_test.mean(axis=0)).max() > 1e-3
 
 
@@ -182,7 +191,9 @@ def test_test_rows_cannot_influence_training_selection_or_validation(fast_config
     assert a.metrics.train == b.metrics.train
     np.testing.assert_array_equal(_scaler(clean.model).mean_, _scaler(poisoned.model).mean_)
     np.testing.assert_array_equal(_scaler(clean.model).scale_, _scaler(poisoned.model).scale_)
-    np.testing.assert_array_equal(clean.model.named_steps[MODEL_STEP].coef_, poisoned.model.named_steps[MODEL_STEP].coef_)
+    np.testing.assert_array_equal(
+        clean.model.named_steps[MODEL_STEP].coef_, poisoned.model.named_steps[MODEL_STEP].coef_
+    )
     # ... while the test metrics, the only thing that may depend on the test rows, do change
     assert a.metrics.test.accuracy > 0.9 > b.metrics.test.accuracy
 
@@ -191,10 +202,9 @@ def test_test_rows_cannot_influence_training_selection_or_validation(fast_config
     np.testing.assert_allclose(_scaler(clean.model).mean_, dev.mean().to_numpy())
 
 
-def test_validation_rows_do_not_influence_the_validation_model(fast_config: Any) -> None:
-    """The model scored on the validation split is fitted on the training split only: corrupting the
-    validation rows must leave CV folds that exclude them and the search on `validation` strategy's
-    *training* side untouched, visible as an unchanged ranking of clearly separated candidates."""
+def test_search_on_the_validation_split_without_cv(fast_config: Any) -> None:
+    """`strategy: validation` fits on train, scores on the validation split, works without CV, and the
+    result says that the validation metrics are then optimistically biased."""
     ds = load_bundled_dataset("wine")
     config = fast_config(
         "logistic_regression", "wine", cv={"folds": 0},

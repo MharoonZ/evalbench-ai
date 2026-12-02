@@ -24,7 +24,19 @@ from eval_engine.classical_ml import (
 )
 from eval_engine.classical_ml.metrics import HIGHER_IS_BETTER, PRIMARY_METRIC
 from eval_engine.core.types import utcnow
-from evalbench_api.deps import DB, Cfg, CurrentUser, Editor, Page, Paging, audit, get_or_404, get_project, make_page, paginate
+from evalbench_api.deps import (
+    DB,
+    Cfg,
+    CurrentUser,
+    Editor,
+    Page,
+    Paging,
+    audit,
+    get_or_404,
+    get_project,
+    make_page,
+    paginate,
+)
 from evalbench_api.errors import Conflict, PayloadTooLarge, Unprocessable
 from evalbench_api.jobs import dispatch
 from evalbench_api.models import Artifact, MLExperiment
@@ -114,7 +126,9 @@ def _experiment(db: Any, experiment_id: uuid.UUID) -> MLExperiment:
 
 
 @router.get("/datasets")
-def list_datasets(db: DB, _: CurrentUser, project_id: uuid.UUID | None = None, include_eda: bool = True) -> Any:
+def list_datasets(
+    db: DB, _: CurrentUser, project_id: uuid.UUID | None = None, include_eda: bool = True
+) -> Any:
     """Bundled datasets plus, with ``project_id``, the project's uploaded CSV datasets.
 
     Each entry carries its exploratory summary under ``eda`` unless ``include_eda=false``.
@@ -182,7 +196,9 @@ def delete_custom_dataset(dataset_id: uuid.UUID, db: DB, user: Editor) -> None:
 
 
 @router.get("/algorithms")
-def get_algorithms(_: CurrentUser, task_type: Literal["classification", "regression", "clustering"] | None = None) -> Any:
+def get_algorithms(
+    _: CurrentUser, task_type: Literal["classification", "regression", "clustering"] | None = None
+) -> Any:
     """Algorithms with their tunable hyperparameters, default search grids and availability."""
     items = [a.model_dump() for a in list_algorithms() if task_type is None or task_type in a.task_types]
     return {
@@ -221,7 +237,15 @@ def create_experiments(body: ExperimentsIn, db: DB, user: Editor) -> Any:
         )  # fmt: skip
         db.add(row)
         rows.append(row)
-    audit(db, user, "ml.experiment.create", "ml_experiment_group", group_id, algorithms=[c.algorithm for c in configs], dataset=ds.name)
+    audit(
+        db,
+        user,
+        "ml.experiment.create",
+        "ml_experiment_group",
+        group_id,
+        algorithms=[c.algorithm for c in configs],
+        dataset=ds.name,
+    )
     db.commit()
     for row in rows:
         job_id = dispatch("ml.run_experiment", row.id)
@@ -307,7 +331,10 @@ def download_model(experiment_id: uuid.UUID, db: DB, _: CurrentUser) -> Response
     return Response(
         read_artifact(artifact),
         media_type="application/octet-stream",
-        headers={"Content-Disposition": f'attachment; filename="{row.algorithm}-{str(row.id)[:8]}.joblib"', "X-Content-SHA256": artifact.sha256},
+        headers={
+            "Content-Disposition": f'attachment; filename="{row.algorithm}-{str(row.id)[:8]}.joblib"',
+            "X-Content-SHA256": artifact.sha256,
+        },
     )
 
 
@@ -329,12 +356,17 @@ def predict(experiment_id: uuid.UUID, body: PredictIn, db: DB, _: Editor) -> Any
 
 
 @router.get("/groups")
-def list_groups(db: DB, _: CurrentUser, project_id: uuid.UUID, limit: Annotated[int, Query(ge=1, le=200)] = 50) -> Any:
+def list_groups(
+    db: DB, _: CurrentUser, project_id: uuid.UUID, limit: Annotated[int, Query(ge=1, le=200)] = 50
+) -> Any:
     """Experiment groups of a project, newest first, with status counts and the current leader."""
     get_project(db, project_id)
     rows = list(
         db.scalars(
-            select(MLExperiment).where(MLExperiment.project_id == project_id).order_by(MLExperiment.created_at.desc()).limit(2000)
+            select(MLExperiment)
+            .where(MLExperiment.project_id == project_id)
+            .order_by(MLExperiment.created_at.desc())
+            .limit(2000)
         )
     )
     groups: dict[uuid.UUID, dict[str, Any]] = {}
@@ -362,7 +394,12 @@ def list_groups(db: DB, _: CurrentUser, project_id: uuid.UUID, limit: Annotated[
             better = HIGHER_IS_BETTER.get(metric, True)
             best = g["best"]
             if best is None or (value > best["value"] if better else value < best["value"]):
-                g["best"] = {"experiment_id": str(row.id), "algorithm": row.algorithm, "metric": metric, "value": value}
+                g["best"] = {
+                    "experiment_id": str(row.id),
+                    "algorithm": row.algorithm,
+                    "metric": metric,
+                    "value": value,
+                }
     items = sorted(groups.values(), key=lambda g: g["created_at"], reverse=True)[:limit]
     return {"items": items, "total": len(groups)}
 
@@ -370,7 +407,13 @@ def list_groups(db: DB, _: CurrentUser, project_id: uuid.UUID, limit: Annotated[
 @router.get("/groups/{group_id}/comparison")
 def compare_group(group_id: uuid.UUID, db: DB, _: CurrentUser) -> Any:
     """Metric table and paired statistics for every completed experiment of a group."""
-    rows = list(db.scalars(select(MLExperiment).where(MLExperiment.group_id == group_id).order_by(MLExperiment.created_at, MLExperiment.name)))
+    rows = list(
+        db.scalars(
+            select(MLExperiment)
+            .where(MLExperiment.group_id == group_id)
+            .order_by(MLExperiment.created_at, MLExperiment.name)
+        )
+    )
     if not rows:
         get_or_404(db, MLExperiment, group_id, "ML experiment group")
     return {"group_id": str(group_id), **svc.compare_rows(rows)}

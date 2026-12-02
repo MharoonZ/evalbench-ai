@@ -4,10 +4,9 @@ Revision ID: 0001
 Revises: 
 Create Date: 2026-12-02 16:33:00.267098
 """
-from alembic import op
-import sqlalchemy as sa
 import pgvector.sqlalchemy
-from sqlalchemy.dialects import postgresql
+import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = '0001'

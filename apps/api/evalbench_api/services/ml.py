@@ -101,7 +101,9 @@ def bundled_entry(name: str, *, include_eda: bool = True) -> dict[str, Any]:
 def _meta_artifact(db: Session, dataset_id: uuid.UUID) -> Artifact:
     meta = db.scalar(
         select(Artifact).where(
-            Artifact.kind == DATASET_META_KIND, Artifact.owner_type == DATASET_OWNER, Artifact.owner_id == dataset_id
+            Artifact.kind == DATASET_META_KIND,
+            Artifact.owner_type == DATASET_OWNER,
+            Artifact.owner_id == dataset_id,
         )
     )
     if meta is None:
@@ -137,7 +139,14 @@ def list_custom_entries(db: Session, project_id: uuid.UUID, *, include_eda: bool
 
 
 def register_custom_dataset(
-    db: Session, *, project_id: uuid.UUID, name: str, target: str | None, task_type: str | None, data: bytes, filename: str
+    db: Session,
+    *,
+    project_id: uuid.UUID,
+    name: str,
+    target: str | None,
+    task_type: str | None,
+    data: bytes,
+    filename: str,
 ) -> dict[str, Any]:
     """Validate an uploaded CSV and store it (plus a metadata/EDA sidecar) as artifacts."""
     try:
@@ -189,7 +198,9 @@ def delete_custom_dataset(db: Session, dataset_id: uuid.UUID) -> None:
 def load_dataset_for(db: Session, spec: DatasetSpec, project_id: uuid.UUID) -> TabularDataset:
     """Resolve the dataset of an experiment. Server file paths are never accepted from API clients."""
     if spec.path:
-        raise Unprocessable("`dataset.path` is not accepted by the API; upload the CSV and reference its artifact_id")
+        raise Unprocessable(
+            "`dataset.path` is not accepted by the API; upload the CSV and reference its artifact_id"
+        )
     if spec.name:
         try:
             ds = load_bundled_dataset(spec.name)
@@ -198,7 +209,9 @@ def load_dataset_for(db: Session, spec: DatasetSpec, project_id: uuid.UUID) -> T
         if spec.task_type == "clustering":
             return ds.as_clustering()
         if spec.task_type and spec.task_type != ds.task_type:
-            raise Unprocessable(f"bundled dataset '{spec.name}' is a {ds.task_type} dataset, not {spec.task_type}")
+            raise Unprocessable(
+                f"bundled dataset '{spec.name}' is a {ds.task_type} dataset, not {spec.task_type}"
+            )
         return ds
     try:
         dataset_id = uuid.UUID(str(spec.artifact_id))
@@ -233,7 +246,9 @@ def validate_group(group: ExperimentGroupConfig, ds: TabularDataset) -> list[Exp
             clustering = info.task_types == ["clustering"] or cfg.dataset.task_type == "clustering"
             task_type = "clustering" if clustering else ds.task_type
             if task_type not in info.task_types:
-                raise MLConfigError(f"algorithm '{cfg.algorithm}' does not support {task_type} (dataset '{ds.name}'); it supports {info.task_types}")
+                raise MLConfigError(
+                    f"algorithm '{cfg.algorithm}' does not support {task_type} (dataset '{ds.name}'); it supports {info.task_types}"
+                )
             params = validate_params(cfg.algorithm, cfg.params)
             if cfg.search.method != "none":
                 if clustering:
@@ -333,8 +348,10 @@ def execute_experiment(experiment_id: str) -> None:
             db, data=model_bytes, name=f"{row.algorithm}-{str(eid)[:8]}.joblib", kind=MODEL_KIND, project_id=row.project_id,
             owner_type="ml_experiment", owner_id=eid,
         )  # fmt: skip
-        assert result.model is not None  # noqa: S101 - train_experiment always sets it
-        result.model = result.model.model_copy(update={"model_sha256": artifact.sha256, "model_size_bytes": artifact.size_bytes})
+        assert result.model is not None
+        result.model = result.model.model_copy(
+            update={"model_sha256": artifact.sha256, "model_size_bytes": artifact.size_bytes}
+        )
         row.model_artifact_id = artifact.id
         row.metrics = result.flat_metrics()
         row.results = result.model_dump(mode="json")
@@ -360,18 +377,33 @@ def compare_rows(rows: list[MLExperiment]) -> dict[str, Any]:
     for row in rows:
         result = stored_result(row)
         if result is None:
-            excluded.append({"id": str(row.id), "name": row.name, "status": row.status, "reason": row.error or f"experiment is {row.status}"})
+            excluded.append(
+                {
+                    "id": str(row.id),
+                    "name": row.name,
+                    "status": row.status,
+                    "reason": row.error or f"experiment is {row.status}",
+                }
+            )
         else:
             included.append((row, result))
     if not included:
-        raise Conflict("none of the experiments has completed yet; there is nothing to compare", details=excluded)
+        raise Conflict(
+            "none of the experiments has completed yet; there is nothing to compare", details=excluded
+        )
     try:
         comparison = compare_experiments([r for _, r in included], [str(row.id) for row, _ in included])
     except MLError as exc:
         raise Unprocessable(str(exc)) from exc
     return {
         "experiments": [
-            {"id": str(row.id), "name": row.name, "algorithm": row.algorithm, "status": row.status, "group_id": str(row.group_id) if row.group_id else None}
+            {
+                "id": str(row.id),
+                "name": row.name,
+                "algorithm": row.algorithm,
+                "status": row.status,
+                "group_id": str(row.group_id) if row.group_id else None,
+            }
             for row, _ in included
         ],
         "excluded": excluded,
@@ -381,7 +413,9 @@ def compare_rows(rows: list[MLExperiment]) -> dict[str, Any]:
 
 def model_artifact(db: Session, row: MLExperiment) -> Artifact:
     if row.status != "COMPLETED" or row.model_artifact_id is None:
-        raise Conflict(f"experiment is {row.status}; a serialized model exists only for completed experiments")
+        raise Conflict(
+            f"experiment is {row.status}; a serialized model exists only for completed experiments"
+        )
     artifact = db.get(Artifact, row.model_artifact_id)
     if artifact is None or artifact.kind != MODEL_KIND:
         raise NotFound("the model artifact of this experiment no longer exists")

@@ -14,7 +14,7 @@ import logging
 import time
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
@@ -46,10 +46,20 @@ from eval_engine.reporting.manifest import build_manifest
 from evalbench_api.config import Settings, get_settings
 from evalbench_api.db import session_scope
 from evalbench_api.errors import NotFound, Unavailable, Unprocessable
-from evalbench_api.models import AgentAttempt, Artifact, CodingTask, ExecutionTrace, ModelConfigRow, TestResult
+from evalbench_api.models import (
+    AgentAttempt,
+    Artifact,
+    CodingTask,
+    ExecutionTrace,
+    ModelConfigRow,
+    TestResult,
+)
 from evalbench_api.models import RepositorySnapshot as SnapshotRow
 from evalbench_api.services.converters import model_row_to_config
 from evalbench_api.storage import read_artifact, save_artifact
+
+if TYPE_CHECKING:
+    from sqlalchemy.engine import CursorResult
 
 log = logging.getLogger("evalbench.coding")
 
@@ -336,10 +346,8 @@ def run_candidate(first_attempt_id: str) -> None:
     attempt_id = uuid.UUID(str(first_attempt_id))
     settings = get_settings()
     with session_scope() as db:
-        claimed = db.execute(
-            update(AgentAttempt).where(AgentAttempt.id == attempt_id, AgentAttempt.status == "QUEUED").values(status="RUNNING", started_at=utcnow())
-        )
-        if claimed.rowcount != 1:
+        claim = update(AgentAttempt).where(AgentAttempt.id == attempt_id, AgentAttempt.status == "QUEUED").values(status="RUNNING", started_at=utcnow())
+        if cast("CursorResult[Any]", db.execute(claim)).rowcount != 1:
             return
         first = db.get(AgentAttempt, attempt_id)
         assert first is not None
