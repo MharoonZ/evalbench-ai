@@ -1,0 +1,37 @@
+# Offline LLM comparison using the deterministic mock provider (no API key needed).
+#   evalbench run --config examples/llm.yaml
+name: offline-llm-comparison
+seed: 7
+concurrency: 8
+
+dataset:
+  path: ../benchmarks/llm/synthetic_qa.jsonl
+  name: synthetic-qa
+
+task:
+  name: closed-book-qa
+  description: Compare two mock models on the synthetic QA benchmark.
+  prompt_template: "{context}\n\n{input}"
+  primary_metric: normalized_exact_match
+  scorers:
+    - name: normalized_exact_match
+      weight: 2
+    - name: token_f1
+    - name: judge_correctness   # model-based estimate, produced by the mock judge below
+  judge:
+    model: {name: mock-judge, provider: mock, model_id: mock-judge}
+
+models:
+  - {name: mock-strong, provider: mock, model_id: mock-strong}
+  - {name: mock-weak, provider: mock, model_id: mock-weak}
+
+# To evaluate a real model, add e.g.:
+#  - name: claude
+#    provider: anthropic
+#    model_id: claude-opus-5-5
+#    api_key_env: ANTHROPIC_API_KEY     # the NAME of the variable, never the key
+#    max_output_tokens: 1024
+#    pricing: {input_per_mtok: 4.0, output_per_mtok: 20.0}
+#  - name: local-llama
+#    provider: ollama
+#    model_id: llama3.2
