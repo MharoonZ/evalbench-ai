@@ -26,6 +26,12 @@ os.environ["EVALBENCH_DATABASE_URL"] = TEST_DB_URL
 os.environ["EVALBENCH_AUTH_MODE"] = "disabled"
 os.environ["EVALBENCH_EXECUTION_MODE"] = "eager"
 os.environ["EVALBENCH_ENV"] = "test"
+# CLI output must not depend on where the tests run: CI runners advertise colour support, which makes
+# Rich split option names such as "--port" into separately styled fragments.
+os.environ["NO_COLOR"] = "1"
+os.environ["TERM"] = "dumb"
+os.environ.pop("FORCE_COLOR", None)
+os.environ.pop("GITHUB_ACTIONS", None)
 os.environ.setdefault("EVALBENCH_SANDBOX_LOCAL", "false")
 
 API = "/api/v1"

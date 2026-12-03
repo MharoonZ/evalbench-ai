@@ -99,7 +99,7 @@ jobs:
   e2e:
     name: End-to-end (API + web, offline demo)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     needs: [python, web]
     steps:
       - uses: actions/checkout@v4
@@ -120,14 +120,12 @@ jobs:
         run: |
           nohup scripts/dev_api.sh > api.log 2>&1 &
           uv run python scripts/seed_demo.py --api-url http://127.0.0.1:8000 --wait 120
-      - name: Build and start the web app
+      - name: Build the web app
         working-directory: apps/web
         env:
           NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
-        run: |
-          npm run build
-          nohup npm run start -- --port 3000 > ../../web.log 2>&1 &
-          npx wait-on http://127.0.0.1:3000 --timeout 120000
+        run: npm run build
+      # Playwright starts the built standalone server itself (see playwright.config.ts)
       - name: Playwright
         working-directory: apps/web
         env:
@@ -140,8 +138,7 @@ jobs:
           name: e2e-logs
           path: |
             api.log
-            web.log
-            apps/web/playwright-report
+            apps/web/test-results
           retention-days: 7
 
   compose:
