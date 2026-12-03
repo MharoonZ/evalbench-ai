@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
 test("dataset import: invalid file is explained and blocked, valid file is imported", async ({ page }) => {
   const name = uid("e2e-import");
   await page.goto("/datasets");
-  await page.getByRole("button", { name: "Import dataset" }).click();
+  await page.getByRole("button", { name: "Import dataset" }).first().click();
   const dialog = page.getByRole("dialog");
 
   // 1) a CSV with a duplicate id and an empty input → server-side issues, import disabled
