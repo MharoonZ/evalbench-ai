@@ -1,5 +1,7 @@
 # EvalBench AI
 
+[![CI](https://github.com/MharoonZ/evalbench-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/MharoonZ/evalbench-ai/actions/workflows/ci.yml)
+
 **A reproducible evaluation platform for LLMs, coding agents, RAG pipelines, inference endpoints and
 classical ML models — with a complete offline demo that needs no API keys, no cloud account and no GPU.**
 
@@ -200,7 +202,8 @@ cd apps/web && npm run lint && npx tsc --noEmit && npm run build && npm run e2e
 ```
 
 Sandbox tests are skipped automatically without Docker. Recorded results are in
-[`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md). CI configuration: `.github/workflows/ci.yml`.
+[`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md). The same commands run in GitHub Actions on every
+push (`.github/workflows/ci.yml`), without API keys or a GPU.
 
 ## Security
 

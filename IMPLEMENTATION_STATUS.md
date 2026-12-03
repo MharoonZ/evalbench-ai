@@ -63,6 +63,18 @@ sweep creation, document upload and index build; ML CSV upload; starting a fine-
 cancel / delete / retry buttons of the labs. The corresponding API endpoints are covered by the backend
 tests.
 
+### GitHub Actions
+
+The workflow in `.github/workflows/ci.yml` runs on every push with no API keys and no GPU. All four jobs
+pass on a clean runner: Python (ruff, mypy, unit tests, integration tests on SQLite and on PostgreSQL +
+pgvector with a real Celery worker over Redis, migrations, sandbox and security tests with Docker, CLI
+demo), Web (lint, type-check, build), End-to-end (API + seeded offline demo + built dashboard, 25
+Playwright tests) and Docker Compose configuration.
+
+The first runs on GitHub found three problems that local runs had hidden, all fixed: a CLI test that
+depended on terminal colour, a RAG collections page that crashed while an index was still building, and
+an ambiguous button selector on an empty Datasets page.
+
 ### Bugs found by the tests and fixed
 
 * Appending to a run log after a crash mid-write corrupted the next record (file store).
@@ -106,7 +118,7 @@ models. They show the workflows run; they are not measurements of any real model
 | 4 RAG | Ingestion, chunking, retrieval, citations, metrics, attribution, sweeps | Done, tested |
 | 5 ML + inference | sklearn pipelines, diagnostics, statistics, MLP, load testing, precision experiment | Done, tested |
 | 6 Fine-tuning + safety | SFT / LoRA / DPO on CPU, checkpoints, safety suite | Done, tested on CPU |
-| 7 Hardening | Security tests, failure handling, docs, CI workflow | Done; CI workflow written but **never executed on GitHub** |
+| 7 Hardening | Security tests, failure handling, docs, CI workflow | Done; CI is green on GitHub Actions |
 
 ## Not executed (implemented, untested here)
 
@@ -119,7 +131,6 @@ models. They show the workflows run; they are not measurements of any real model
 * **Stronger sandbox runtimes.** gVisor / Kata / Firecracker (only the `--runtime` flag is plumbed).
 * **Cloning task repositories from remote git hosts** (tested with a local `file://` repository).
 * **Optional adapters.** PDF export (WeasyPrint) and the S3 artifact store.
-* **GitHub Actions.** `.github/workflows/ci.yml` mirrors the commands run locally but has not run in CI.
 * **Celery execution of lab jobs** other than evaluation runs was exercised through the Compose demo
   (all labs completed there) but the labs' own test files run jobs eagerly.
 
