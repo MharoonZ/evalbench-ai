@@ -196,7 +196,7 @@ function Collections({ projectId }: { projectId: string }) {
                       <li key={i.index_config_hash} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border px-2.5 py-1.5 text-xs">
                         <span className="font-mono font-medium">{i.index_config_hash}</span>
                         <span className="font-mono text-muted-foreground">
-                          {i.chunking.strategy} {i.chunking.chunk_size}/{i.chunking.chunk_overlap} · {i.embedding_model}
+                          {i.chunking ? `${i.chunking.strategy} ${i.chunking.chunk_size}/${i.chunking.chunk_overlap}` : "building…"} · {i.embedding_model}
                         </span>
                         <span className="font-mono tabular">{i.n_chunks} chunks</span>
                         {i.complete ? <Badge variant="success">complete</Badge> : <Badge variant="warning">{i.n_documents_indexed}/{c.n_documents} documents indexed</Badge>}

@@ -195,7 +195,7 @@ function Indexes({ projectId, collection }: { projectId: string; collection: str
           align={["left", "left", "left", "right", "right", "left"]}
           rows={(c?.indexes ?? []).map((i) => [
             <span key="h" className="font-mono font-medium">{i.index_config_hash}</span>,
-            <span key="c" className="font-mono">{i.chunking.strategy} · size {i.chunking.chunk_size} · overlap {i.chunking.chunk_overlap}</span>,
+            <span key="c" className="font-mono">{i.chunking ? `${i.chunking.strategy} · size ${i.chunking.chunk_size} · overlap ${i.chunking.chunk_overlap}` : "chunking settings not recorded yet"}</span>,
             <span key="e" className="font-mono">{i.embedding_model}</span>,
             <span key="n" className="font-mono tabular">{i.n_chunks}</span>,
             <span key="d" className="font-mono tabular">{i.n_documents_indexed}/{c?.n_documents ?? "?"}</span>,

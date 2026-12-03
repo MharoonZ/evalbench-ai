@@ -29,7 +29,8 @@ export interface RagIndexInfo {
   n_chunks: number;
   n_documents_indexed: number;
   complete: boolean;
-  chunking: { strategy: string; chunk_size: number; chunk_overlap: number } & JsonObject;
+  /** null while the index is still being built, or when its job record no longer exists */
+  chunking: ({ strategy: string; chunk_size: number; chunk_overlap: number } & JsonObject) | null;
   embedding: { kind: string; model: string } & JsonObject;
 }
 export interface RagCollection {
