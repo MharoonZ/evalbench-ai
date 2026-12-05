@@ -72,7 +72,9 @@ time.
 Annotations carry `annotator_type`:
 
 * `human` — submitted by an authenticated reviewer;
-* `automated` — produced by an LLM judge (`POST /reviews/auto-annotate`);
+* `automated` — produced by an LLM judge (`POST /reviews/auto-annotate`). Each pair is judged in both
+  presentation orders; a verdict is kept only when the two agree, otherwise the annotation is
+  `insufficient_evidence`;
 * `synthetic` — simulated annotations created by the demo seed script.
 
 Only human annotations drive resolution. Each export file contains exactly one annotator type, and the

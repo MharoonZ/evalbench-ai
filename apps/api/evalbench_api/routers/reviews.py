@@ -678,12 +678,30 @@ def agreement(
     """Reviewer agreement: percentage agreement, Cohen's kappa, weighted kappa and Krippendorff's alpha,
     plus position-bias and calibration diagnostics. Computed per annotator type, never mixed."""
     reviews = _batch_reviews(db, project_id, batch)
-    records = [_record(a) for a in _batch_annotations(db, reviews, annotator_type)]
+    rows = _batch_annotations(db, reviews, annotator_type)
+    records = [_record(a) for a in rows]
+    # Automated pairwise judgements are asked in both presentation orders (see tasks/reviews.py).
+    checks = [c for a in rows if isinstance(c := (a.criteria or {}).get("_order_check"), dict)]
+    order_consistency = None
+    if checks:
+        inconsistent = [c for c in checks if not c.get("consistent")]
+        flips_to_first = sum(int(c.get("first_position_picks", 0)) for c in inconsistent)
+        calls = 2 * len(inconsistent)
+        order_consistency = {
+            "n_comparisons": len(checks),
+            "consistent": len(checks) - len(inconsistent),
+            "inconsistent": len(inconsistent),
+            "consistency_rate": (len(checks) - len(inconsistent)) / len(checks),
+            "first_position_pick_rate_when_inconsistent": flips_to_first / calls if calls else None,
+            "note": "Each comparison was judged in both orders; inconsistent comparisons have no winner and are excluded from exports.",
+        }
     gold = {str(r.id): r.gold_preference for r in reviews if r.is_calibration and r.gold_preference is not None}
     return {
         "annotator_type": annotator_type,
         "agreement": agreement_report(records).model_dump(),
-        "position_bias": position_bias(records).model_dump(),
+        # for order-checked automated judgements the stored single order is not meaningful: use order_consistency
+        "position_bias": position_bias([] if checks else records).model_dump(),
+        "order_consistency": order_consistency,
         "calibration": [c.model_dump() for c in calibration_report(records, gold)],
         "status_counts": {s: sum(r.status == s for r in reviews) for s in ("open", "needs_adjudication", "resolved", "invalid")},
     }

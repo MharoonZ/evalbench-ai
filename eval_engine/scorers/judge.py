@@ -150,6 +150,17 @@ class PairwiseVerdict(BaseModel):
         return v
 
 
+class OrderCheckedVerdict(BaseModel):
+    """Result of a pairwise judgement asked in both presentation orders (canonical A/B orientation)."""
+
+    winner: str | None = Field(None, description="'A', 'B' or 'tie' when both orders agree; None when they disagree")
+    consistent: bool
+    forward: str = Field(..., description="Verdict with A shown first")
+    swapped: str = Field(..., description="Verdict with B shown first, mapped back to canonical A/B")
+    first_position_picks: int = Field(0, description="How many of the two calls picked whichever answer was shown first")
+    rationale: str = ""
+
+
 _SCHEMAS: dict[str, dict[str, Any]] = {
     "JudgeVerdict": {
         "type": "object",
@@ -282,6 +293,28 @@ class JudgeRunner:
         verdict, _ = await self._ask(self.providers[0], "\n".join(parts), PairwiseVerdict, cancel)
         return verdict
 
+    async def judge_pair_both_orders(
+        self, question: str, answer_a: str, answer_b: str, *, reference: str | None = None, cancel: CancellationToken | None = None
+    ) -> OrderCheckedVerdict:
+        """Ask the comparison twice, once in each order, and keep the verdict only when both agree.
+
+        Pairwise judges tend to favour a position (usually the first). Scoring both orders turns that bias
+        into a detectable inconsistency instead of a silent flip: an inconsistent pair has no winner.
+        Costs two judge calls per comparison.
+        """
+        forward = await self.judge_pair(question, answer_a, answer_b, reference=reference, cancel=cancel)
+        swapped = await self.judge_pair(question, answer_b, answer_a, reference=reference, cancel=cancel)
+        swapped_canonical = {"A": "B", "B": "A", "tie": "tie"}[swapped.winner]
+        consistent = forward.winner == swapped_canonical
+        return OrderCheckedVerdict(
+            winner=forward.winner if consistent else None,
+            consistent=consistent,
+            forward=forward.winner,
+            swapped=swapped_canonical,
+            first_position_picks=int(forward.winner == "A") + int(swapped.winner == "A"),
+            rationale=forward.rationale if consistent else "",
+        )
+
     async def aclose(self) -> None:
         for p in self.providers:
             await p.aclose()
@@ -383,14 +416,13 @@ async def position_bias_test(judge: JudgeRunner, pairs: list[dict[str, str]]) ->
     details = []
     for pair in pairs:
         q, a, b, ref = pair["question"], pair["answer_a"], pair["answer_b"], pair.get("reference")
-        forward = (await judge.judge_pair(q, a, b, reference=ref)).winner
-        swapped = (await judge.judge_pair(q, b, a, reference=ref)).winner
-        swapped_mapped = {"A": "B", "B": "A", "tie": "tie"}[swapped]
-        same = forward == swapped_mapped
+        checked = await judge.judge_pair_both_orders(q, a, b, reference=ref)
+        forward, swapped_mapped, same = checked.forward, checked.swapped, checked.consistent
         consistent += same
         if not same:
-            first += (forward == "A") + (swapped == "A")
-            second += (forward == "B") + (swapped == "B")
+            decided_calls = (forward != "tie") + (swapped_mapped != "tie")
+            first += checked.first_position_picks
+            second += decided_calls - checked.first_position_picks
         details.append({"question": q[:120], "forward": forward, "swapped": swapped_mapped, "consistent": same})
     n = len(pairs)
     decided = first + second

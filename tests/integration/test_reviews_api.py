@@ -198,3 +198,32 @@ def test_manual_reviews_calibration_and_roles(client, project, reviewers, monkey
     assert client.get(f"{API}/reviews/{review['id']}", headers=h).status_code == 403
     assert client.get(f"{API}/reviews/export/preferences?batch=cal", headers=h).status_code == 403
     assert client.post(f"{API}/reviews/{review['id']}/adjudicate", json={"outcome": "tie", "note": "not allowed for reviewers"}, headers=h).status_code == 403
+
+
+def test_automated_judge_is_order_checked_and_flipping_judges_produce_no_winner(client, project, batch):
+    """Each pair is judged in both orders; a position-biased judge must not be able to pick winners."""
+    def judge(name: str, **extra):
+        r = client.post(f"{API}/models", json={"project_id": project["id"], "name": name, "provider": "mock", "model_id": "mock-judge", "extra": extra})
+        assert r.status_code == 201, r.text
+        return r.json()["id"]
+
+    n = batch["created"]
+    fair, biased = judge("fair-judge"), judge("first-position-judge", position_bias=5.0)
+
+    client.post(f"{API}/reviews/auto-annotate", json={"project_id": project["id"], "batch": "ab", "judge_model_config_id": fair})
+    stats = client.get(f"{API}/reviews/stats/agreement?batch=ab&annotator_type=automated").json()
+    assert stats["order_consistency"]["n_comparisons"] == n and stats["order_consistency"]["consistency_rate"] == 1.0
+    assert stats["position_bias"]["n"] == 0, "single-order position statistics are not reported for order-checked judgements"
+    fair_export = client.get(f"{API}/reviews/export/preferences?batch=ab&annotator_type=automated").text.splitlines()
+    assert len(fair_export) > 0
+
+    client.post(f"{API}/reviews/auto-annotate", json={"project_id": project["id"], "batch": "ab", "judge_model_config_id": biased})
+    stats = client.get(f"{API}/reviews/stats/agreement?batch=ab&annotator_type=automated").json()
+    oc = stats["order_consistency"]
+    assert oc["n_comparisons"] == 2 * n and oc["inconsistent"] == n, "the biased judge flipped on every pair"
+    assert oc["first_position_pick_rate_when_inconsistent"] == 1.0
+    raw = [json.loads(line) for line in client.get(f"{API}/reviews/export/preferences?batch=ab&annotator_type=automated&format=raw").text.splitlines()]
+    flipped = [r for r in raw if r["reviewer"] == "judge:first-position-judge"]
+    assert len(flipped) == n and all(r["outcome"] == "insufficient_evidence" and r["preference"] is None for r in flipped)
+    assert all(r["criteria"]["_order_check"]["consistent"] is False and "Order-inconsistent" in r["rationale"] for r in flipped)
+    assert client.get(f"{API}/reviews/stats/agreement?batch=ab").json()["order_consistency"] is None, "human statistics are unaffected"

@@ -34,26 +34,31 @@ def auto_annotate(project_id: str, batch: str, judge_model_config_id: str) -> No
 
         async def run() -> None:
             for review in reviews:
-                # the judge also gets a randomized order so automated position bias can be measured
-                a_first = presentation_order(str(review.id), label)
-                first, second = (review.candidate_a, review.candidate_b) if a_first else (review.candidate_b, review.candidate_a)
 
                 def text(c: dict) -> str:  # type: ignore[type-arg]
                     return c.get("diff") or c.get("output_text") or ""
 
+                # Each comparison is judged in BOTH presentation orders. A verdict counts only when the
+                # two agree; a judge that flips with the order has not told us which answer is better.
                 try:
-                    verdict = await runner.judge_pair(review.task_prompt, text(first), text(second), reference=review.reference)
+                    checked = await runner.judge_pair_both_orders(
+                        review.task_prompt, text(review.candidate_a), text(review.candidate_b), reference=review.reference
+                    )
                 except JudgeError as exc:
                     log.warning("judge failed for review %s: %s", review.id, exc)
                     continue  # a failed judgement is simply absent; it is never recorded as a tie
-                if verdict.winner == "tie":
-                    outcome, preference = "tie", None
+                order_check = {"forward": checked.forward, "swapped": checked.swapped, "consistent": checked.consistent, "first_position_picks": checked.first_position_picks}
+                if not checked.consistent:
+                    outcome, preference = "insufficient_evidence", None
+                    rationale = f"Order-inconsistent judgement: picked {checked.forward} with A first and {checked.swapped} with B first. No winner recorded."
+                elif checked.winner == "tie":
+                    outcome, preference, rationale = "tie", None, checked.rationale or "automated judgement: tie in both orders"
                 else:
-                    first_wins = verdict.winner == "A"
-                    outcome, preference = "preference", 2 if (first_wins == a_first) else 7
+                    outcome, preference = "preference", 2 if checked.winner == "A" else 7
+                    rationale = checked.rationale or "automated judgement, consistent in both orders"
                 _store_annotation(
-                    db, review, reviewer_label=label, reviewer_id=None, annotator_type="automated", a_shown_first=a_first,
-                    outcome=outcome, preference=preference, criteria={}, rationale=verdict.rationale or "automated judgement",
+                    db, review, reviewer_label=label, reviewer_id=None, annotator_type="automated", a_shown_first=presentation_order(str(review.id), label),
+                    outcome=outcome, preference=preference, criteria={"_order_check": order_check}, rationale=rationale,
                 )  # fmt: skip
             await runner.aclose()
 

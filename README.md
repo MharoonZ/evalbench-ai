@@ -180,6 +180,20 @@ where the provider supports it. Before that change (and with a 64-token output l
 returned a valid verdict for only 21 of 43 answers per model; the other 22 were recorded as failed
 judgements, not as zeros. After it, 43 of 43.
 
+### Pairwise judges are asked in both orders
+
+Pairwise LLM judges tend to prefer whichever answer they see first. When a judge annotates a review
+batch, EvalBench asks every comparison twice, once in each order, and records a winner only when the two
+verdicts agree. A flip is stored as "insufficient evidence" with both verdicts, never as a win or a tie,
+and is excluded from preference exports. (Run-level judge metrics are pointwise — each answer is scored
+alone — so they have no order to prefer.)
+
+On the real run above, the 1B Llama judge chose the first-listed answer in **86 of 86 calls**: 0 of 43
+comparisons were order-consistent, so it produced no winners at all. That includes pairs where both
+models gave the same answer. The result cannot separate "prefers the first position" from "prefers the
+label A", but either way a single-order judgement from this model would have been noise presented as a
+verdict.
+
 ## Example configuration
 
 ```yaml

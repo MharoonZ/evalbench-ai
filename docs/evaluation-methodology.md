@@ -78,8 +78,12 @@ Safeguards implemented:
   judge.
 * **Multiple judges.** Scores are averaged, the spread is stored, and `judge_agreement()` reports exact
   agreement and quadratic-weighted kappa between judges.
-* **Position-bias test.** `position_bias_test()` asks each pairwise comparison twice with the answer
-  order swapped and reports the consistency rate and a binomial test of first-position preference.
+* **Both-orders pairwise judging.** `JudgeRunner.judge_pair_both_orders()` asks each comparison in both
+  presentation orders and returns a winner only when the verdicts agree. Automated review annotations use
+  it by default (two judge calls per pair); an order-inconsistent pair is stored as `insufficient_evidence`
+  with both verdicts and is excluded from exports. `GET /reviews/stats/agreement?annotator_type=automated`
+  reports the consistency rate. `position_bias_test()` gives the same diagnostic for an arbitrary list of
+  pairs, with a binomial test of first-position preference.
 * **Human calibration.** `calibrate_judge()` compares judge scores with human labels on the same items:
   Pearson / Spearman correlation, mean absolute error, mean bias (leniency) and weighted kappa.
 
