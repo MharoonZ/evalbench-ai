@@ -49,7 +49,8 @@ test-suite or demo; details and commands are in [`IMPLEMENTATION_STATUS.md`](IMP
 | Mock provider and offline demo of every lab | Verified |
 | Sandboxed coding evaluation (Docker, runc) | Verified, including isolation tests |
 | Web dashboard | Verified (build, lint, type-check, Playwright end-to-end tests) |
-| Remote providers (OpenAI, Anthropic, Gemini, Ollama, vLLM) | Request/response handling verified against recorded protocol shapes with a mock HTTP transport; **never called against the real services** |
+| Ollama provider (local models) | Verified against a real Ollama server (Llama 3.2 1B, Qwen 2.5 0.5B, non-streaming) |
+| Remote providers (OpenAI, Anthropic, Gemini, vLLM) | Request/response handling verified against hand-written protocol payloads with a mock HTTP transport; **never called against the real services** |
 | Local Hugging Face provider, sentence-transformers embeddings, cross-encoder reranking | Implemented; **not executed** (no model downloads here) |
 | Fine-tuning on CPU with a tiny randomly initialised model (SFT, LoRA, DPO) | Verified — demonstrates the pipeline, not model quality |
 | GPU training, QLoRA, mixed precision, GPU monitoring, FP16/BF16 on GPU | Implemented; **not executed** (no GPU). They report "unavailable" with the requirement |
@@ -147,6 +148,38 @@ and background jobs exactly as a user would:
 Mock outputs are a deterministic function of the seed. They demonstrate the platform; they say nothing
 about any real model.
 
+## Real models, no cost: Ollama
+
+The first real (non-mock) evaluation in this repository: two small open models served locally by
+[Ollama](https://ollama.com) on a 4-core CPU, compared on `benchmarks/llm/general_qa.jsonl` (43 original
+short-answer questions).
+
+```bash
+ollama pull llama3.2:1b && ollama pull qwen2.5:0.5b
+uv run evalbench run --config examples/ollama.yaml
+```
+
+![Real local models](docs/screenshots/real-models-run.png)
+
+| Metric (n = 43) | Llama 3.2 1B | Qwen 2.5 0.5B | Paired 95% CI of the difference |
+|---|---|---|---|
+| Answer match | 0.721 | 0.791 | [−0.093, +0.256] — not significant |
+| Strict exact match | 0.698 | 0.651 | [−0.209, +0.116] — not significant |
+| Token F1 | 0.700 | 0.737 | [−0.119, +0.200] — not significant |
+| Judge correctness (estimate, judge = Llama 3.2 1B) | 0.558 | 0.593 | [−0.012, +0.081] — not significant |
+| Median latency | 1.8 s | 4.8 s | |
+
+What this run does and does not show: with 43 questions neither model is measurably better overall —
+the intervals all include zero, which is the honest conclusion. By category, both models answered all six
+sentiment questions correctly; Llama got 3 of 10 arithmetic questions right and Qwen 7 of 10. The scores were
+identical across two runs (temperature 0, fixed seed). The judge is a 1B-parameter model and a weak judge;
+its column is there to show the pipeline working with a real judge.
+
+Running against a real server also improved the platform: judges now request schema-constrained output
+where the provider supports it. Before that change (and with a 64-token output limit) the same judge
+returned a valid verdict for only 21 of 43 answers per model; the other 22 were recorded as failed
+judgements, not as zeros. After it, 43 of 43.
+
 ## Example configuration
 
 ```yaml
@@ -225,7 +258,8 @@ model endpoint and its rate limits. Tuning notes: [docs/performance.md](docs/per
 
 ## Known limitations
 
-* Remote provider adapters have not been run against the real services; expect to adjust details.
+* Only the Ollama adapter has been run against a real server. The OpenAI, Anthropic, Gemini and vLLM
+  adapters have not; expect to adjust details.
 * No GPU was available: every GPU path is implemented but unexecuted.
 * DeepEval, Inspect AI, LangGraph and MLflow are listed as optional extras but have no integration code.
   The coding agent uses a plain tool loop.

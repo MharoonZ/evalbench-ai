@@ -108,6 +108,15 @@ safety 'mock-strong': 86 pass / 2 fail; 'mock-weak': 33 pass / 55 fail
 All of these numbers come from deterministic mock models, a mock inference server or tiny synthetic
 models. They show the workflows run; they are not measurements of any real model.
 
+## Real local models (Ollama)
+
+Ollama 0.40.21 on a 4-core CPU, `llama3.2:1b` and `qwen2.5:0.5b`, 43-question `general_qa` benchmark,
+through the API with inline jobs: 86 of 86 cells completed, 0 failed, about 10 minutes, provider-reported
+token counts. Results and interpretation are in the README. Scores were identical across two runs.
+The first run exposed that a small judge with a 64-token limit returned valid JSON for only 21 of 43
+answers; judges now request schema-constrained output where supported, and the second run (with a
+300-token judge limit) produced 43 of 43 valid verdicts.
+
 ## Phases
 
 | Phase | Scope | State |
@@ -122,8 +131,9 @@ models. They show the workflows run; they are not measurements of any real model
 
 ## Not executed (implemented, untested here)
 
-* **Real providers.** OpenAI, Anthropic, Gemini, Ollama and vLLM adapters were exercised only through a
-  mock HTTP transport with hand-written protocol payloads. No request was sent to a real service.
+* **Hosted providers.** The OpenAI, Anthropic, Gemini and vLLM adapters were exercised only through a
+  mock HTTP transport with hand-written protocol payloads. No request was sent to those services.
+  (Ollama is verified: see "Real local models" below. Ollama streaming and tool calls were not exercised.)
 * **GPU.** CUDA training, QLoRA (bitsandbytes), mixed precision, GPU memory tracking, NVML sampling and
   FP16/BF16 on GPU. On this host they return "unavailable" with the requirement, or `null` with a reason.
 * **Model downloads.** Hugging Face Hub ids, the local Hugging Face provider with a real model,
