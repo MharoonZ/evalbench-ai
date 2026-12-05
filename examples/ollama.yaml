@@ -1,0 +1,37 @@
+# Compare two real open models running locally with Ollama. No API key, no cost.
+#
+#   ollama pull llama3.2:1b && ollama pull qwen2.5:0.5b
+#   evalbench run --config examples/ollama.yaml
+#
+# The judge is a small local model too: its scores are model-based estimates. Small judges are weak
+# judges; treat `judge_correctness` as a demonstration and prefer the deterministic metrics.
+name: local-models-llama-vs-qwen
+seed: 7
+concurrency: 2          # CPU inference: more parallelism mostly adds queueing
+
+dataset:
+  path: ../benchmarks/llm/general_qa.jsonl
+  name: general-qa
+
+task:
+  name: short-answer-qa
+  prompt_template: "{context}\n\n{input}"
+  primary_metric: answer_match
+  scorers:
+    - {name: normalized_exact_match, alias: answer_match, params: {contains: true}, weight: 2}
+    - {name: normalized_exact_match, alias: strict_exact_match}
+    - {name: token_f1}
+    - {name: judge_correctness}
+  judge:
+    model:
+      name: llama3.2-1b-judge
+      provider: ollama
+      model_id: "llama3.2:1b"
+      temperature: 0
+      max_output_tokens: 300     # room for the JSON verdict; too small a limit truncates it
+      structured_output: true
+      timeout_s: 180
+
+models:
+  - {name: llama3.2-1b, provider: ollama, model_id: "llama3.2:1b", temperature: 0, seed: 7, max_output_tokens: 64, timeout_s: 120}
+  - {name: qwen2.5-0.5b, provider: ollama, model_id: "qwen2.5:0.5b", temperature: 0, seed: 7, max_output_tokens: 64, timeout_s: 120}

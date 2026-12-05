@@ -150,6 +150,30 @@ class PairwiseVerdict(BaseModel):
         return v
 
 
+_SCHEMAS: dict[str, dict[str, Any]] = {
+    "JudgeVerdict": {
+        "type": "object",
+        "properties": {
+            "score": {"type": "integer", "enum": [1, 2, 3, 4, 5]},
+            "rationale": {"type": "string"},
+            "evidence": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["score", "rationale", "evidence"],
+        "additionalProperties": False,
+    },
+    "PairwiseVerdict": {
+        "type": "object",
+        "properties": {
+            "winner": {"type": "string", "enum": ["A", "B", "tie"]},
+            "rationale": {"type": "string"},
+            "evidence": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["winner", "rationale", "evidence"],
+        "additionalProperties": False,
+    },
+}
+
+
 class JudgeError(Exception):
     pass
 
@@ -189,6 +213,11 @@ class JudgeRunner:
         last_error = "no attempt made"
         for attempt in range(1, self.config.max_invalid_retries + 2):
             request = GenerationRequest.from_prompt(prompt, system=self.spec["system"])
+            # Ask for schema-constrained output where the provider can enforce it (found necessary with
+            # small local models, which otherwise often wrap or truncate the JSON). The reply is still
+            # validated below: constrained decoding guarantees shape, not sensible content.
+            if provider.capabilities().supports_structured_output:
+                request.response_schema = _SCHEMAS.get(model.__name__)
             if attempt > 1:
                 request.messages[-1].content += f"\n\nYour previous reply was invalid ({last_error}). Reply with valid JSON only."
             response = await provider.generate(request, cancel)
